@@ -181,6 +181,11 @@ and its conformance runs in that repository's CI. `tests/test_surface.py` does
 not verify its row. That is a real hole in this file's guarantee, said out loud
 rather than left to be discovered.
 
+That CI has failed since 2026-11-08 (`master`, `bea07de`): the runtime emits
+events that declare `spec_version` `1.4`, and this repository's validator
+rejects them. The runtime is therefore not a wire-conformant IAES 2.x producer,
+and its row in `implementations.json` says so. Its `content_hash` check passes.
+
 ---
 
 *Machine-readable: [`surface.json`](surface.json). Checked by
