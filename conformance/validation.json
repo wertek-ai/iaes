@@ -1375,6 +1375,29 @@
       }
     },
     {
+      "id": "schema.asset.state.leading_zero_minor",
+      "title": "a minor is written without leading zeros: 2.01 is not 2.1",
+      "event": {
+        "spec_version": "2.01",
+        "event_type": "asset.state",
+        "event_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "correlation_id": "9b2a3f4e-1c5d-4e6f-8a7b-0c1d2e3f4a5b",
+        "timestamp": "2026-10-06T12:00:00Z",
+        "source": "acme.monitoring",
+        "asset": {
+          "asset_id": "PUMP-101"
+        },
+        "data": {
+          "state": "up"
+        }
+      },
+      "expect": {
+        "schema_valid": false,
+        "conforming": false,
+        "nonconforming_fields": []
+      }
+    },
+    {
       "id": "schema.asset.state.up_with_down_kind",
       "title": "an up state carries no down_kind",
       "event": {

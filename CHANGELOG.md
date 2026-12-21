@@ -66,6 +66,63 @@ incoming event through them either guards that call or takes the 2.1.0
 packages. Nothing else on the wire needs a migration (`IAES_SPEC.md`, version
 history).
 
+**One library call changes, and it fails loudly rather than silently.**
+`compute_content_hash` (Python) and `computeContentHash` (TypeScript) now
+REQUIRE the `spec_version` of the event they hash:
+
+```python
+compute_content_hash(event["data"], event.get("spec_version"))   # Python
+```
+```ts
+computeContentHash(event.data, event.spec_version);               // TypeScript
+```
+
+In 2.0.x the argument did not exist and the rule was 2.0's. Defaulting to the
+SDK's own version (2.1, what the pre-cut branch did) would have moved every
+such call to RFC 8785 on upgrade, silently, for events that still declare 2.0:
+a consumer recomputing their hash to deduplicate would stop finding them.
+Defaulting to 2.0 would be as silently wrong for a 2.1 event. So there is no
+default: leaving it out raises `TypeError` (Python) or throws `TypeError`
+(TypeScript, where the type also requires it). `None` / `null`, or an
+`undefined` read from an event without one, still means "the event declares
+none" and selects the 2.0 rule. The SDKs' own builders pass the version they
+declare. Found by an adversarial review after the pre-cut merge (2026-12-20).
+
+### A minor is written without leading zeros: `2.01` is not 2.1
+
+The rule that picks the `content_hash` computation read `2.01` as minor 1 and
+hashed it by RFC 8785, while the `asset.state` schema rejected it. Both SDKs
+now read the minor as `0` or a number without leading zeros
+(`^2\.(0|[1-9][0-9]*)$`), so `2.01` is a version they cannot read and keeps
+the 2.0 rule, like `3` or `2.1-rc`; `IAES_SPEC.md` says so. New shared cases:
+`version_switch.2.01` and `schema.asset.state.leading_zero_minor`.
+
+The 2.x envelope schema is NOT changed: its pattern `^2\.[0-9]+$` was released
+in 2.0 and accepts `2.01`, and narrowing a released pattern is MAJOR
+(`GOVERNANCE.md` §4.2). See *For 3.0* below.
+
+### `tools/check_schema_compat.py` reads composed rules
+
+The guard walked properties, items and definitions only, so a rule written as
+a composition -- `asset.state`'s "a down state requires `down_kind`", an
+`allOf` of `if`/`then` -- could be added to a released schema, or changed, and
+it said OK. It now reads `allOf`, `if`/`then`/`else`, `not`, `anyOf` and
+`oneOf`. A composed rule that is new or different is treated as narrowing,
+since proving it wider is a containment problem the guard does not solve; one
+that is gone widens (§4.1); reordering `allOf` or rewording a description is
+not a change. What it still does not read is listed in its docstring.
+`tests/test_schema_compat_guard.py` adds each of `asset.state`'s rules, one at
+a time, to a released schema and expects a block.
+
+### For 3.0
+
+Changes that are right but MAJOR, kept here so the next major release finds
+them:
+
+- **Narrow the envelope's `spec_version` pattern** to `^3\.(0|[1-9][0-9]*)$`
+  (or its 3.x equivalent): no leading zeros, as `IAES_SPEC.md` already says of
+  every version. The 2.x envelope keeps `^2\.[0-9]+$`, as released.
+
 ### Before the cut: findings of an adversarial review
 
 Four reviewers read the release candidate before it was tagged. What changed:

@@ -694,8 +694,34 @@ class TestPreCut21:
         event = AssetMeasurement(asset_id="A", measurement_type="counter", value=10 ** 16,
                                  unit="count").to_dict()
         assert event["content_hash"] == iaes.compute_content_hash(
-            {"measurement_type": "counter", "unit": "count", "value": 10 ** 16})
+            {"measurement_type": "counter", "unit": "count", "value": 10 ** 16}, event["spec_version"])
         assert iaes.canonical_json({"value": 10 ** 16}) == '{"value":10000000000000000}'
+
+    def test_the_hash_requires_the_declared_version(self):
+        """A default is wrong for 2.0 events or for 2.1 events, silently; there is none.
+
+        In 2.0.x an omitted version meant the 2.0 rule. Defaulting to this SDK's
+        version would have moved those calls to RFC 8785 on upgrade without a
+        word, and a consumer recomputing the hash of a 2.0 event would stop
+        finding it. Omitting it raises; None is still "the event declares none".
+        """
+        import pytest
+
+        data = {"9": 1, "10": 2, "value": 1e-7}
+        with pytest.raises(TypeError, match="spec_version"):
+            iaes.compute_content_hash(data)
+        # Required in the signature itself, so help() and tools that read it agree.
+        import inspect
+        param = inspect.signature(iaes.compute_content_hash).parameters["spec_version"]
+        assert param.default is inspect.Parameter.empty
+        # None and an explicit 2.0 are the 2.0 rule; 2.1 is RFC 8785, and here they differ.
+        assert iaes.compute_content_hash(data, None) == iaes.compute_content_hash(data, "2.0")
+        assert iaes.compute_content_hash(data, "2.0") != iaes.compute_content_hash(data, "2.1")
+
+    def test_the_builder_hashes_by_the_version_it_declares(self):
+        event = AssetMeasurement(asset_id="A", measurement_type="t", value=1e-7, unit="u").to_dict()
+        assert event["spec_version"] == iaes.SPEC_VERSION
+        assert event["content_hash"] == iaes.compute_content_hash(event["data"], event["spec_version"])
 
     def test_asset_state_requires_timestamp(self):
         """For asset.state the timestamp is the fact (IAES_SPEC.md, asset.state, rule 2)."""

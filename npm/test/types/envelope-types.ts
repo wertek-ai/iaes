@@ -22,7 +22,7 @@
  * checks: the failure they guard against is a failure to compile.
  */
 
-import { AssetMeasurement, validate } from "../../src/index.js";
+import { AssetMeasurement, computeContentHash, validate } from "../../src/index.js";
 import type { IAESEnvelope, IAESWireEnvelope } from "../../src/index.js";
 
 // 1. An envelope as it may ARRIVE: conforming, and without content_hash.
@@ -91,8 +91,19 @@ validate(incoming);
 const produced: IAESEnvelope = built;
 const sourceEventId: string | undefined = produced.source_event_id;
 
+// 6. The hash takes the version the event declares, and has no default: in
+//    2.0.x leaving it out meant the 2.0 rule, and any default is silently wrong
+//    for 2.0 events or for 2.1 events. An event's own spec_version, or null for
+//    one that declares none, compiles.
+const rehashed: string = computeContentHash(handWritten.data, handWritten.spec_version);
+const undeclared: string = computeContentHash(handWritten.data, null);
+// @ts-expect-error the version is required
+computeContentHash(handWritten.data);
+
 export {
   handWritten,
+  rehashed,
+  undeclared,
   built,
   hash,
   eight,
