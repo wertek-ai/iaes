@@ -9,7 +9,7 @@
 > TypeScript/JavaScript SDK for the Industrial Asset Event Standard.
 
 [![npm](https://img.shields.io/npm/v/@iaes/sdk)](https://www.npmjs.com/package/@iaes/sdk)
-[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md)
 
 Create, serialize, validate, and publish industrial asset events using the [IAES v2.1 specification](https://iaes.dev).
 
@@ -241,7 +241,13 @@ Both Python and TypeScript SDKs produce identical wire format and identical `con
 
 ## License
 
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+MIT (`LICENSE`), from 2.1.0; 2.0.2 and earlier were published under CC BY 4.0.
+
+The package carries copies of the IAES schemas in `schemas/`. These schema files are copies of `schema/` of the IAES standard, published under CC BY 4.0; in this package they are distributed under MIT by their holder.
+
+The IAES specification itself is CC BY 4.0; [LICENSING.md](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md) says which licence applies to each file of the repository. The name IAES and its logo are not licensed under MIT or CC BY 4.0.
+
+Maintained by Wertek AI.
 
 ---
 

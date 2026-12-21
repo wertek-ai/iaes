@@ -1,6 +1,11 @@
 IAES
-Copyright (c) 2026 Gilberto Garza
+Copyright (c) 2026 Gilberto Garza González
 
-License: Creative Commons Attribution 4.0 International (CC BY 4.0).
-The full legal text is in the LICENSE file (verbatim from
-https://creativecommons.org/licenses/by/4.0/legalcode.txt).
+This repository holds a specification and its reference implementations,
+under two licences: the specification under Creative Commons Attribution 4.0
+International (CC BY 4.0), whose full legal text is in the LICENSE file
+(verbatim from https://creativecommons.org/licenses/by/4.0/legalcode.txt), and
+the code under the MIT License. Which licence applies to each file is stated
+in one place: LICENSING.md.
+
+The name IAES and its logo are not licensed under MIT or CC BY 4.0.

@@ -147,4 +147,6 @@ MQTT Trigger → IAES Validate → IAES Lifecycle → Switch (severity)
 
 ## License
 
-CC-BY-4.0
+MIT (`LICENSE`), from 2.1.0; 2.0.2 and earlier were published under CC BY 4.0. The IAES specification itself is CC BY 4.0; [LICENSING.md](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md) says which licence applies to each file of the repository. The name IAES and its logo are not licensed under MIT or CC BY 4.0.
+
+Maintained by Wertek AI.

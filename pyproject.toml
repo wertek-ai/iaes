@@ -7,9 +7,10 @@ name = "iaes"
 version = "2.1.0"
 description = "Industrial Asset Event Standard — vendor-neutral event models for industrial asset intelligence"
 readme = "README.md"
-license = "CC-BY-4.0"
+license = "MIT"
+license-files = ["src/iaes/LICENSE"]
 requires-python = ">=3.9"
-authors = [{ name = "Wertek AI", email = "engineering@wertek.ai" }]
+authors = [{ name = "Gilberto Garza González" }]
 keywords = [
     "industrial",
     "asset",
@@ -43,18 +44,20 @@ dev = ["pytest>=7.0", "jsonschema>=4.0", "referencing>=0.30", "httpx>=0.24", "py
 Homepage = "https://iaes.dev"
 Documentation = "https://iaes.dev"
 Repository = "https://github.com/wertek-ai/iaes"
-Changelog = "https://github.com/wertek-ai/iaes/blob/main/IAES_SPEC.md#version-history"
+Changelog = "https://github.com/wertek-ai/iaes/blob/main/CHANGELOG.md"
+Specification = "https://github.com/wertek-ai/iaes/blob/main/IAES_SPEC.md"
 
 [tool.hatch.build.targets.sdist]
 # El paquete de Python vive en src/iaes. Sin esta lista, hatchling barre el
 # monorepo completo — incluido n8n-nodes/node_modules, que son 2,627 archivos
 # y 6.8 MB de un paquete que pesa 26 KB.
+# Sin /LICENSE ni /IAES_SPEC.md desde 2.1.0: el paquete es MIT (su texto está en
+# src/iaes/LICENSE, declarado en license-files), y el estándar, CC BY 4.0, se
+# enlaza (project.urls) en vez de copiarse. LICENSING.md dice qué es qué.
 include = [
     "/src/iaes",
     "/tests",
     "/README.md",
-    "/LICENSE",
-    "/IAES_SPEC.md",
     "/CHANGELOG.md",
     "/pyproject.toml",
 ]

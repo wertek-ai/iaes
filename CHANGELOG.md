@@ -17,6 +17,27 @@ The four packages move to **2.1.0** together (`GOVERNANCE.md` §3.1): they
 implement IAES 2.1, which accepts RFC-010, RFC-011 and RFC-013. The version
 history in `IAES_SPEC.md` has the specification's side; this is the packages'.
 
+### Licence: the code is MIT
+
+**From 2.1.0 the code is MIT; 2.0.2 and earlier were published under CC BY 4.0,
+and stay so.** The specification stays CC BY 4.0. Which licence applies to each
+file of the repository is said in one place, `LICENSING.md`, and not repeated
+here.
+
+| package | 2.0.2 and earlier | from 2.1.0 |
+|---|---|---|
+| `@iaes/sdk`, `node-red-contrib-iaes`, `n8n-nodes-iaes`, `iaes` | CC BY 4.0 | MIT |
+
+- The copyright holder and the `author` of every package is Gilberto Garza
+  González; Wertek AI maintains them.
+- The Python sdist no longer carries `IAES_SPEC.md` or the CC BY `LICENSE` of
+  the repository, and the wheel no longer carries that `LICENSE` and the
+  `NOTICE`: both carry the package's own MIT text (`license-files`). The
+  standard is linked from the package metadata.
+- The name IAES and its logo are not licensed under MIT or CC BY 4.0.
+- `tools/check_licensing.py` (run by `tests/test_licensing.py`) checks all of
+  this on every change.
+
 ### Events now declare 2.1
 
 `SPEC_VERSION` is `"2.1"` in both SDKs, so every event they build declares 2.1

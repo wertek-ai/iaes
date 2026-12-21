@@ -11,7 +11,7 @@ The comparison is by content and deliberately not through `git diff`; the
 reasoning is in `tools/worktree_snapshot.py`, which does the measuring. This
 file only decides what to do about it.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import importlib.util

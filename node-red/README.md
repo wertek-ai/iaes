@@ -177,3 +177,9 @@ The **iaes route** node reads `event_type` from the IAES envelope and sends the 
 - [Python SDK](https://pypi.org/project/iaes/) — `pip install iaes`
 - [TypeScript SDK](https://www.npmjs.com/package/@iaes/sdk) — `npm install @iaes/sdk`
 - [GitHub](https://github.com/wertek-ai/iaes)
+
+## License
+
+MIT (`LICENSE`), from 2.1.0; 2.0.2 and earlier were published under CC BY 4.0. The IAES specification itself is CC BY 4.0; [LICENSING.md](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md) says which licence applies to each file of the repository. The name IAES and its logo are not licensed under MIT or CC BY 4.0.
+
+Maintained by Wertek AI.

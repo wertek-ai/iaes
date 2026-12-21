@@ -17,7 +17,7 @@ Each is armed here, both against the decision function and end to end through a
 nested pytest session, because a guard that is only unit-tested has not been
 shown to run.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import os

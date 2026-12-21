@@ -12,7 +12,8 @@
 [![PyPI](https://img.shields.io/pypi/v/iaes)](https://pypi.org/project/iaes/)
 [![npm](https://img.shields.io/npm/v/@iaes/sdk)](https://www.npmjs.com/package/@iaes/sdk)
 [![Node-RED](https://img.shields.io/npm/v/node-red-contrib-iaes?label=node-red)](https://flows.nodered.org/node/node-red-contrib-iaes)
-[![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
+[![Specification: CC BY 4.0](https://img.shields.io/badge/Specification-CC%20BY%204.0-lightgrey.svg)](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md)
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-blue.svg)](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md)
 [![ResearchGate Preprint](https://img.shields.io/badge/ResearchGate-Preprint-00CCBB?logo=researchgate)](https://www.researchgate.net/publication/402029169)
 [![ResearchGate Dataset](https://img.shields.io/badge/ResearchGate-Dataset-00CCBB?logo=researchgate)](https://www.researchgate.net/publication/402029656)
 
@@ -441,6 +442,14 @@ BibTeX:
 ## License
 
 IAES is an open specification. The specification text and JSON schemas are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Implementations may use any license.
+
+The reference implementations in this repository (the Python and TypeScript SDKs, the Node-RED and n8n nodes, the tools and the tests) are licensed under the MIT License from 2.1.0; 2.0.2 and earlier were published under CC BY 4.0. Which licence applies to each file is stated in [LICENSING.md](https://github.com/wertek-ai/iaes/blob/main/LICENSING.md).
+
+The `iaes` package on PyPI carries copies of the schemas in `iaes/schemas/`. These schema files are copies of `schema/` of the IAES standard, published under CC BY 4.0; in this package they are distributed under MIT by their holder.
+
+The name IAES and its logo are not licensed under MIT or CC BY 4.0.
+
+IAES is maintained by Wertek AI.
 
 ---
 

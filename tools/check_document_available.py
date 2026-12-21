@@ -29,7 +29,7 @@ trade rather than an oversight.
 Stdlib only, like its neighbours: it must run and fail before any toolchain
 installs.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import json

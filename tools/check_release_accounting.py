@@ -18,7 +18,7 @@ meaning: the artifacts carry that, and the RFCs carry the rationale. It answers
 one question only — *do we have an explanation for every modification we are
 about to publish?*
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import argparse

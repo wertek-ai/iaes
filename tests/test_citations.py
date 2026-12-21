@@ -3,7 +3,7 @@
 A guard that has never been seen to fail has not been shown to work, and one
 that fires on correct text gets switched off. Both halves are tested here.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import subprocess
