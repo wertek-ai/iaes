@@ -11,7 +11,7 @@ The normative history of the specification is the version history in `IAES_SPEC.
 
 ---
 
-## 2.1.0 — 2026-10-07, implementing IAES 2.1
+## 2.1.0 — 2026-12-21, implementing IAES 2.1 (specification cut 2026-10-07)
 
 The four packages move to **2.1.0** together (`GOVERNANCE.md` §3.1): they
 implement IAES 2.1, which accepts RFC-010, RFC-011 and RFC-013. The version
