@@ -145,6 +145,30 @@ def test_a_lockfile_that_resolves_the_cc_by_sdk_fails(repo, lock):
     assert findings(repo, f"{lock}: resolves {guard.SDK} '2.0.2' under 'CC-BY-4.0'")
 
 
+@pytest.mark.parametrize("lock", ["node-red/package-lock.json", "n8n-nodes/package-lock.json"])
+def test_a_nested_cc_by_sdk_fails_too(repo, lock):
+    # npm nests a second copy when a dependency asks for an incompatible range.
+    def nest(pkgs):
+        pkgs[f"node_modules/x/node_modules/{guard.SDK}"] = dict(pkgs[f"node_modules/{guard.SDK}"],
+                                                               version="2.0.2", license="CC-BY-4.0")
+    rewrite_lock(repo, lock, nest)
+    assert findings(repo, f"under 'CC-BY-4.0', not 'MIT' (node_modules/x/node_modules/{guard.SDK})")
+
+
+@pytest.mark.parametrize("lock", ["node-red/package-lock.json", "n8n-nodes/package-lock.json"])
+def test_a_lockfile_without_the_sdk_fails(repo, lock):
+    rewrite_lock(repo, lock, lambda pkgs: pkgs.pop(f"node_modules/{guard.SDK}"))
+    assert findings(repo, f"{lock}: the package depends on {guard.SDK}, and the lockfile resolves none")
+
+
+def test_a_dependency_description_is_not_our_notice(repo):
+    # The text scans skip lockfiles: what a dependency says about itself is not a notice of this repository.
+    def describe(pkgs):
+        pkgs["node_modules/ajv"]["description"] = "Copyright 2026 Someone Else. SPDX-License-Identifier: Apache-2.0"
+    rewrite_lock(repo, "node-red/package-lock.json", describe)
+    assert guard.check(repo) == []
+
+
 # 3. The holder, exactly.
 
 @pytest.mark.parametrize("pkg", guard.PACKAGE_JSONS)
