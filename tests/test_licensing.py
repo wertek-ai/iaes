@@ -125,6 +125,26 @@ def test_the_sdist_does_not_carry_the_specification(repo):
     assert findings(repo, "the sdist includes /LICENSE")
 
 
+def rewrite_lock(repo, rel, change):
+    p = repo / rel
+    lock = json.loads(p.read_text(encoding="utf-8"))
+    change(lock["packages"])
+    p.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+@pytest.mark.parametrize("lock", guard.LOCKFILES)
+def test_a_lockfile_records_the_package_as_mit(repo, lock):
+    rewrite_lock(repo, lock, lambda pkgs: pkgs[""].__setitem__("license", "CC-BY-4.0"))
+    assert findings(repo, f"{lock}: records the package itself as 'CC-BY-4.0'")
+
+
+@pytest.mark.parametrize("lock", ["node-red/package-lock.json", "n8n-nodes/package-lock.json"])
+def test_a_lockfile_that_resolves_the_cc_by_sdk_fails(repo, lock):
+    # What a lockfile still resolving @iaes/sdk 2.0.x looks like: that version was published under CC BY 4.0.
+    rewrite_lock(repo, lock, lambda pkgs: pkgs[f"node_modules/{guard.SDK}"].update(version="2.0.2", license="CC-BY-4.0"))
+    assert findings(repo, f"{lock}: resolves {guard.SDK} '2.0.2' under 'CC-BY-4.0'")
+
+
 # 3. The holder, exactly.
 
 @pytest.mark.parametrize("pkg", guard.PACKAGE_JSONS)
