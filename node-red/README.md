@@ -42,10 +42,11 @@ Or via the Node-RED palette manager: search for `node-red-contrib-iaes`.
 | **iaes measurement** | Create `asset.measurement` events (vibration, temperature, pressure, power factor, THD...) |
 | **iaes health** | Create `asset.health` events (AI diagnosis, health index, fault classification, RUL) |
 | **iaes work order** | Create `maintenance.work_order_intent` events |
+| **iaes state** | Create `asset.state` events (IAES 2.1): the asset went up or down. `msg.timestamp` is required |
 | **iaes validate** | Validate an IAES envelope: required fields, formats, and the required `data` fields per event type |
 | **iaes sparkplug** | Bridge Sparkplug B metrics to IAES events (Ignition, Cirrus Link, DXM) |
 | **iaes publish** | POST IAES events to any IAES-compatible HTTP endpoint (batching, auth) |
-| **iaes route** | Route IAES events by `event_type` to 7 typed outputs |
+| **iaes route** | Route IAES events by `event_type` to 8 typed outputs |
 
 ## Usage
 
@@ -66,6 +67,22 @@ All nodes accept values from `msg` properties. Leave a field empty in the config
 - `msg.source` — override source identifier
 - `msg.measurement_type` — override measurement type
 - `msg.unit` — override unit
+
+### Up / down transitions
+
+```
+[mqtt in: run signal] --> [function: on change] --> [iaes state] --> [mqtt out]
+```
+
+Send one message per **transition**, not one per reading. `msg.payload` is the state (`"up"` / `"down"`) or an object
+with the `data` fields (`down_kind`, `down_cause`, `up_mode`, `previous_state`, `detail`, `work_order_id`, `reason`).
+
+`msg.timestamp` is **required**: the instant the asset stopped or started (RFC 3339 string, `Date`, or milliseconds
+since the epoch). For this type the timestamp is the fact a consumer computes a down interval from, so the node never
+fills it with the time of sending: without it, it sends nothing and raises an error.
+
+The event is validated against the published schema before it leaves (a down state must say whether it was planned,
+an up state carries no down fields), and it carries no `content_hash`. The editor's lists come from the SDK.
 
 ### Validate incoming events
 

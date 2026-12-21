@@ -16,8 +16,9 @@
     "deduplicating by hash would drop the second (IAES_SPEC.md, asset.state, rule 3).",
     "",
     "Checked by tests/test_asset_state_scenario.py, which runs the Python and the",
-    "TypeScript scenario. The flow runtimes do not build asset.state yet: neither",
-    "lets a flow set the envelope timestamp (implementations.json)."
+    "TypeScript scenario. The Node-RED and n8n nodes build asset.state since",
+    "2.1.0, with the timestamp taken from the flow, but neither runtime tells",
+    "this story yet: it has no flow.json / workflow.json of its own."
   ],
 
   "spec_version": "2.1",

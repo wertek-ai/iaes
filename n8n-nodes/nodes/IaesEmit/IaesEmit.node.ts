@@ -15,6 +15,11 @@ import {
 	MaintenanceCompletion,
 	SensorRegistration,
 	SparePartUsage,
+	AssetState,
+	DownCause,
+	UpMode,
+	validate,
+	ValidationError,
 } from '@iaes/sdk';
 
 /**
@@ -106,6 +111,7 @@ export class IaesEmit implements INodeType {
 				options: [
 					{ name: 'Asset Health', value: 'asset.health' },
 					{ name: 'Asset Measurement', value: 'asset.measurement' },
+					{ name: 'Asset State (Up / Down)', value: 'asset.state' },
 					{ name: 'Work Order Intent', value: 'maintenance.work_order_intent' },
 					{ name: 'Maintenance Completion', value: 'maintenance.completion' },
 					{ name: 'Sensor Registration', value: 'sensor.registration' },
@@ -401,6 +407,84 @@ export class IaesEmit implements INodeType {
 				displayOptions: { show: { eventType: ['maintenance.spare_part_usage'] } },
 			},
 
+			// ── asset.state fields (IAES 2.1) ──
+			// The lists come from the SDK, which takes them from schema/. down_cause
+			// and up_mode are open fields: their published values are suggestions,
+			// so they are text with the suggestions in the description.
+			{
+				displayName: 'Timestamp (Instant of the Transition)',
+				name: 'timestamp',
+				type: 'string',
+				default: '',
+				required: true,
+				placeholder: '={{ $json.changed_at }}',
+				description: 'When the asset stopped or started, not when this runs. RFC 3339, e.g. 2026-10-07T06:10:00Z. Required: without it the node fails and emits nothing, because the time of sending would give a wrong down interval.',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+			{
+				displayName: 'State',
+				name: 'assetState',
+				type: 'options',
+				options: catalogOptions('asset.state', 'state'),
+				default: 'down',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+			{
+				displayName: 'Down Kind',
+				name: 'downKind',
+				type: 'options',
+				options: catalogOptions('asset.state', 'down_kind', '(Choose)'),
+				default: '',
+				description: 'Whether the down time was planned. Required for a down state: left on (Choose), the event is invalid and is not emitted. No default, because a default would assert something nobody said.',
+				displayOptions: { show: { eventType: ['asset.state'], assetState: ['down'] } },
+			},
+			{
+				displayName: 'Down Cause',
+				name: 'downCause',
+				type: 'string',
+				default: '',
+				description: `Optional and open. Published values: ${Object.values(DownCause).join(', ')}. A published value must agree with Down Kind; any other value is valid and means "not classified".`,
+				displayOptions: { show: { eventType: ['asset.state'], assetState: ['down'] } },
+			},
+			{
+				displayName: 'Up Mode',
+				name: 'upMode',
+				type: 'string',
+				default: '',
+				description: `Optional and open: what the asset was doing while up. Published values: ${Object.values(UpMode).join(', ')}. Any other value is valid and means "not classified".`,
+				displayOptions: { show: { eventType: ['asset.state'], assetState: ['up'] } },
+			},
+			{
+				displayName: 'Previous State',
+				name: 'previousState',
+				type: 'options',
+				options: catalogOptions('asset.state', 'previous_state', '(Not Set)'),
+				default: '',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+			{
+				displayName: 'Detail',
+				name: 'stateDetail',
+				type: 'string',
+				default: '',
+				placeholder: 'trip',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+			{
+				displayName: 'Work Order ID',
+				name: 'stateWorkOrderId',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+			{
+				displayName: 'Reason',
+				name: 'stateReason',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.state'] } },
+			},
+
 			// ── Output mode ──
 			{
 				displayName: 'Output Mode',
@@ -505,6 +589,48 @@ export class IaesEmit implements INodeType {
 						quantity_used: this.getNodeParameter('quantityUsed', i) as number,
 					});
 					envelope = event.toJSON() as unknown as IDataObject;
+					break;
+				}
+				case 'asset.state': {
+					// For asset.state the timestamp IS the fact (IAES_SPEC.md, asset.state,
+					// rule 2): it is never filled with the time of execution.
+					// Only a non-blank string reaches the SDK: its builder fills a falsy
+					// timestamp with the current time. An expression that yields a
+					// number or an object is refused rather than guessed at.
+					const raw: unknown = this.getNodeParameter('timestamp', i);
+					if (typeof raw !== 'string' || raw.trim() === '') {
+						throw new Error(
+							'asset.state not emitted: set Timestamp to the instant of the transition, as an RFC 3339 string. ' +
+								'This node never uses the time of execution, which would give a wrong down interval.',
+						);
+					}
+					const timestamp = raw;
+					const state = this.getNodeParameter('assetState', i) as string;
+					// The down fields are shown, and read, only for a down state, and
+					// up_mode only for an up state, as the form presents them.
+					const down = state === 'down';
+					const event = new AssetState({
+						...base,
+						timestamp,
+						state,
+						down_kind: down ? (this.getNodeParameter('downKind', i) as string) || undefined : undefined,
+						down_cause: down ? (this.getNodeParameter('downCause', i) as string) || undefined : undefined,
+						up_mode: state === 'up' ? (this.getNodeParameter('upMode', i) as string) || undefined : undefined,
+						previous_state: (this.getNodeParameter('previousState', i) as string) || undefined,
+						detail: (this.getNodeParameter('stateDetail', i) as string) || undefined,
+						work_order_id: (this.getNodeParameter('stateWorkOrderId', i) as string) || undefined,
+						reason: (this.getNodeParameter('stateReason', i) as string) || undefined,
+					});
+					envelope = event.toJSON() as unknown as IDataObject;
+					// The type's rules live in the schema; the SDK's validate applies
+					// them, and this node keeps no copy.
+					try {
+						validate(envelope);
+					} catch (err) {
+						if (!(err instanceof ValidationError)) throw err;
+						const errors = err.errors && err.errors.length ? err.errors : [err.message];
+						throw new Error(`asset.state not emitted, the event would be invalid: ${errors.join('; ')}`);
+					}
 					break;
 				}
 				default:

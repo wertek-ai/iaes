@@ -1,0 +1,150 @@
+<script type="text/javascript">
+  RED.nodes.registerType("iaes-state", {
+    category: "IAES",
+    color: "#0e7490",
+    defaults: {
+      name: { value: "" },
+      assetId: { value: "", required: true },
+      source: { value: "node_red" },
+      state: { value: "" },
+      downKind: { value: "" },
+      downCause: { value: "" },
+      upMode: { value: "" },
+      previousState: { value: "" },
+      detail: { value: "" },
+      reason: { value: "" },
+      assetName: { value: "" },
+      plant: { value: "" },
+      area: { value: "" },
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "iaes.svg",
+    label: function () {
+      return this.name || "iaes state";
+    },
+    paletteLabel: "iaes state",
+    oneditprepare: function () {
+      // Every list comes from the SDK through the runtime (iaes-state.js), which
+      // takes it from the schema. None is written here.
+      const node = this;
+      function fillSelect(id, values, blank, current) {
+        const select = $(id).empty();
+        select.append($("<option></option>").val("").text(blank));
+        values.forEach(function (v) { select.append($("<option></option>").val(v).text(v)); });
+        select.val(current || "");
+      }
+      function fillSuggestions(id, values) {
+        const list = $(id).empty();
+        values.forEach(function (v) { list.append($("<option></option>").val(v)); });
+      }
+      $.getJSON("iaes-state/vocabulary", function (vocabulary) {
+        fillSelect("#node-input-state", vocabulary.state, "(from the message)", node.state);
+        fillSelect("#node-input-downKind", vocabulary.down_kind, "(not set)", node.downKind);
+        fillSelect("#node-input-previousState", vocabulary.previous_state, "(not set)", node.previousState);
+        fillSuggestions("#iaes-state-down-causes", vocabulary.down_cause);
+        fillSuggestions("#iaes-state-up-modes", vocabulary.up_mode);
+      });
+    },
+  });
+</script>
+
+<script type="text/html" data-template-name="iaes-state">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetId"><i class="fa fa-cog"></i> Asset ID</label>
+    <input type="text" id="node-input-assetId" placeholder="PUMP-001" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-source"><i class="fa fa-sign-out"></i> Source</label>
+    <input type="text" id="node-input-source" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-state"><i class="fa fa-power-off"></i> State</label>
+    <select id="node-input-state"></select>
+  </div>
+  <div class="form-row">
+    <label>When down</label>
+  </div>
+  <div class="form-row">
+    <label for="node-input-downKind">&nbsp;&nbsp;Kind</label>
+    <select id="node-input-downKind"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-downCause">&nbsp;&nbsp;Cause</label>
+    <input type="text" id="node-input-downCause" list="iaes-state-down-causes" placeholder="(not set)" />
+    <datalist id="iaes-state-down-causes"></datalist>
+  </div>
+  <div class="form-row">
+    <label>When up</label>
+  </div>
+  <div class="form-row">
+    <label for="node-input-upMode">&nbsp;&nbsp;Mode</label>
+    <input type="text" id="node-input-upMode" list="iaes-state-up-modes" placeholder="(not set)" />
+    <datalist id="iaes-state-up-modes"></datalist>
+  </div>
+  <div class="form-row">
+    <label for="node-input-previousState"><i class="fa fa-history"></i> Previous state</label>
+    <select id="node-input-previousState"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-detail"><i class="fa fa-info"></i> Detail</label>
+    <input type="text" id="node-input-detail" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-reason"><i class="fa fa-comment"></i> Reason</label>
+    <input type="text" id="node-input-reason" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetName"><i class="fa fa-font"></i> Asset name</label>
+    <input type="text" id="node-input-assetName" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-plant"><i class="fa fa-industry"></i> Plant</label>
+    <input type="text" id="node-input-plant" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-area"><i class="fa fa-map"></i> Area</label>
+    <input type="text" id="node-input-area" placeholder="(optional)" />
+  </div>
+</script>
+
+<script type="text/html" data-help-name="iaes-state">
+  <p>Creates an IAES <code>asset.state</code> event (IAES 2.1): the asset went up or down. Send one message per
+  transition, never one per reading.</p>
+  <h3>Input</h3>
+  <dl class="message-properties">
+    <dt>timestamp <span class="property-type">string | number | Date</span></dt>
+    <dd><b>Required.</b> The instant of the transition: when the asset stopped or started, not when the message was
+    sent. An RFC 3339 string, a <code>Date</code>, or milliseconds since the epoch. It can also come as
+    <code>payload.timestamp</code>. <b>Without it the node sends nothing and raises an error</b>: the time of sending
+    would make a valid event with a wrong down interval.</dd>
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>The state itself (<code>up</code> or <code>down</code>), or an object with any of the <code>data</code> fields
+    of <code>asset.state</code>: <code>state</code>, <code>down_kind</code>, <code>down_cause</code>,
+    <code>up_mode</code>, <code>previous_state</code>, <code>detail</code>, <code>work_order_id</code>,
+    <code>reason</code>. Each can also come as a property of <code>msg</code>.</dd>
+    <dt class="optional">asset_id <span class="property-type">string</span></dt>
+    <dd>Overrides the configured asset ID.</dd>
+    <dt class="optional">correlation_id <span class="property-type">string</span></dt>
+    <dd>Joins a chain. Give the events of one outage the same correlation_id.</dd>
+  </dl>
+  <h3>Output</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>The IAES envelope, validated. It carries no <code>content_hash</code>: two identical trips would hash the same
+    and the second would be dropped as a duplicate, so this type is deduplicated by <code>event_id</code>.</dd>
+  </dl>
+  <h3>Details</h3>
+  <p>The message wins over the editor. The editor's <i>When down</i> values apply only to a down event, and its
+  <i>When up</i> value only to an up event, so one node can carry both defaults.</p>
+  <p>The event is checked against the published schema before it leaves. A down state must say whether it was planned
+  (<code>down_kind</code>), an up state carries no down fields, and a published <code>down_cause</code> must agree
+  with <code>down_kind</code>. An event that breaks a rule is not sent, and the error names the rule.</p>
+  <p><code>down_cause</code> and <code>up_mode</code> are open: the editor suggests the published values, and any
+  other value is valid and means "not classified". The lists come from the IAES SDK, which takes them from the
+  schema.</p>
+</script>

@@ -27,11 +27,15 @@ Specification, JSON Schemas and governance: **[iaes.dev](https://iaes.dev)**.
 
 ### IAES Emit
 
-Create IAES 2.1 events with a visual form. Every published type except `asset.state`, which needs the
-envelope timestamp set to the instant of the transition, and a flow cannot set it yet:
+Create IAES 2.1 events with a visual form. Seven of the eight published types; `asset.hierarchy` is not built
+by this node yet (`implementations.json`):
 
 - **Asset Health** — AI diagnosis, severity, condition trend, ISO 13374 status
 - **Asset Measurement** — sensor readings (vibration, temperature, current, etc.)
+- **Asset State (Up / Down)** — the asset went up or down (IAES 2.1). **Timestamp is required** and is the instant of
+  the transition, usually an expression over the incoming item (`{{ $json.changed_at }}`); the node never uses the
+  time of execution, which would give a valid event with a wrong down interval. A down state requires Down Kind. The
+  event is validated against the schema before it is emitted, and carries no `content_hash`.
 - **Work Order Intent** — maintenance work order creation intent
 - **Maintenance Completion** — work order completion acknowledgment
 - **Sensor Registration** — sensor discovery and lifecycle
