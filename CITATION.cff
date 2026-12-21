@@ -6,8 +6,8 @@ version: "2.1"
 date-released: "2026-10-07"
 license: CC-BY-4.0
 authors:
-  - family-names: Garza
-    given-names: Gilberto
+  - family-names: "Garza González"
+    given-names: "Gilberto"
     affiliation: Wertek AI
 # The concept DOI: it resolves to the latest version. The 2.1 version DOI is
 # minted when the release is deposited, and is not written here before it exists.
