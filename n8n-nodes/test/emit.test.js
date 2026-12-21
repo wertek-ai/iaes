@@ -82,9 +82,11 @@ const REQUIRED = {
   'maintenance.completion': { Model: sdk.MaintenanceCompletion, fields: { work_order_id: ['workOrderId', 'WO-1'], status: ['completionStatus', 'completed'] } },
   'sensor.registration': { Model: sdk.SensorRegistration, fields: { sensor_id: ['regSensorId', 'S-1'], registration_status: ['registrationStatus', 'registered'] } },
   'maintenance.spare_part_usage': { Model: sdk.SparePartUsage, fields: { work_order_id: ['spareWoId', 'WO-1'], spare_part_id: ['sparePartId', 'P-1'], quantity_used: ['quantityUsed', 1] } },
+  // asset.state also requires the envelope timestamp: for this type it is the fact.
+  'asset.state': { Model: sdk.AssetState, fields: { state: ['assetState', 'up'] }, envelope: { timestamp: ['timestamp', '2026-10-07T06:10:00Z'] } },
 };
 
-for (const [eventType, { Model, fields }] of Object.entries(REQUIRED)) {
+for (const [eventType, { Model, fields, envelope = {} }] of Object.entries(REQUIRED)) {
   test(`${eventType}: the form adds nothing the SDK would not (only required fields given)`, async () => {
     // The mapping above must cover exactly the schema's required list, or
     // this test would be quietly checking the wrong fields.
@@ -94,7 +96,7 @@ for (const [eventType, { Model, fields }] of Object.entries(REQUIRED)) {
 
     const params = { eventType, assetId: 'A-1', source: 'test', outputMode: 'envelope' };
     const sdkInit = { asset_id: 'A-1', source: 'test' };
-    for (const [field, [param, value]] of Object.entries(fields)) { params[param] = value; sdkInit[field] = value; }
+    for (const [field, [param, value]] of Object.entries({ ...fields, ...envelope })) { params[param] = value; sdkInit[field] = value; }
 
     const fromForm = await emit(params);
     const fromSdk = new Model(sdkInit).toJSON();
@@ -164,3 +166,60 @@ for (const [field, [eventType, param, valid]] of Object.entries(EXPOSED)) {
     assert.ok(!(field in (await emit({ ...base, [param]: -1 })).data), '-1 is the sentinel and must be omitted');
   });
 }
+
+
+// ---------------------------------------------------------------------------
+// asset.state (IAES 2.1). Built with the SDK and validated with the SDK before
+// it leaves; the node keeps no copy of the type's rules. The timestamp is the
+// fact for this type (IAES_SPEC.md, asset.state, rule 2): without it the node
+// fails and emits nothing, never "now".
+
+const stateBase = { eventType: 'asset.state', assetId: 'PUMP-001', source: 'test', outputMode: 'envelope', timestamp: '2026-10-07T06:10:00Z' };
+
+test('asset.state: an up event is valid, carries no content_hash and keeps the given timestamp', async () => {
+  const event = await emit({ ...stateBase, assetState: 'up' });
+  sdk.validate(event);
+  assert.equal(event.event_type, 'asset.state');
+  assert.ok(!('content_hash' in event), 'asset.state carries no content_hash');
+  assert.equal(event.timestamp, '2026-10-07T06:10:00Z');
+  assert.deepEqual(event.data, { state: 'up' });
+});
+
+test('asset.state: a down event with its kind and a published cause', async () => {
+  const event = await emit({ ...stateBase, assetState: 'down', downKind: 'unplanned', downCause: 'other_unplanned', stateDetail: 'trip' });
+  sdk.validate(event);
+  assert.deepEqual(event.data, { state: 'down', down_kind: 'unplanned', down_cause: 'other_unplanned', detail: 'trip' });
+});
+
+// A number or an object from an expression is refused too: the SDK would turn a falsy one into "now".
+for (const timestamp of ['', '   ', 0, 1791000000000, null]) {
+  test(`asset.state: timestamp ${JSON.stringify(timestamp)} fails and names the Timestamp field`, async () => {
+    await assert.rejects(emit({ ...stateBase, timestamp, assetState: 'up' }), /set Timestamp/);
+  });
+}
+
+test('asset.state: down left on (Choose) is invalid and not emitted', async () => {
+  await assert.rejects(emit({ ...stateBase, assetState: 'down' }), /would be invalid/);
+});
+
+test('asset.state: a published cause that disagrees with its kind is not emitted', async () => {
+  await assert.rejects(emit({ ...stateBase, assetState: 'down', downKind: 'planned', downCause: 'corrective_maintenance' }), /would be invalid/);
+});
+
+test('asset.state: the down fields are not read for an up event, nor up_mode for a down one', async () => {
+  const up = await emit({ ...stateBase, assetState: 'up', downKind: 'planned', downCause: 'other_planned', upMode: 'running' });
+  assert.deepEqual(up.data, { state: 'up', up_mode: 'running' });
+  const down = await emit({ ...stateBase, assetState: 'down', downKind: 'planned', upMode: 'running' });
+  assert.deepEqual(down.data, { state: 'down', down_kind: 'planned' });
+});
+
+test('asset.state: the form lists are those of the schema, and the open fields suggest the published values', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'asset-state.schema.json'), 'utf-8')).properties.data.properties;
+  const props = new Map(new IaesEmit().description.properties.map((p) => [p.name, p]));
+  const values = (name) => props.get(name).options.map((o) => o.value).filter((v) => v !== '');
+  assert.deepEqual(values('assetState'), schema.state.enum);
+  assert.deepEqual(values('downKind'), schema.down_kind.enum);
+  assert.deepEqual(values('previousState'), schema.previous_state.enum.filter((v) => v !== null));
+  for (const v of schema.down_cause.examples) assert.ok(props.get('downCause').description.includes(v), v);
+  for (const v of schema.up_mode.examples) assert.ok(props.get('upMode').description.includes(v), v);
+});

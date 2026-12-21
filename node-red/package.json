@@ -47,6 +47,7 @@
       "iaes-measurement": "nodes/iaes-measurement.js",
       "iaes-health": "nodes/iaes-health.js",
       "iaes-work-order": "nodes/iaes-work-order.js",
+      "iaes-state": "nodes/iaes-state.js",
       "iaes-validate": "nodes/iaes-validate.js",
       "iaes-sparkplug": "nodes/iaes-sparkplug.js",
       "iaes-publish": "nodes/iaes-publish.js",

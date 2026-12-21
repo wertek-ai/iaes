@@ -44,11 +44,16 @@ declares 2.0, and keeps its 2.0 hash.
   moves:** with a 2.0 package it left by output 7, `other` (an unknown type),
   and from 2.1.0 it leaves by output 8. A 2.0 flow that handled it on output 7
   drops it after the upgrade until output 8 is wired.
-- **Not yet:** the Node-RED and n8n nodes do not build `asset.state`. Neither
-  lets a flow set the envelope timestamp, which for this type is the fact
-  (`implementations.json`).
+- **Node-RED `iaes state` and n8n `IAES Emit` (Asset State):** build
+  `asset.state` with the SDK and validate it with the SDK before sending; the
+  type's rules are not copied into either node. The timestamp comes from the
+  flow (`msg.timestamp`; n8n's required *Timestamp* parameter), and without it
+  the node raises an error and sends nothing: it never uses the time of
+  sending. The editors' lists come from the SDK: in Node-RED, through an admin
+  endpoint (`iaes-state/vocabulary`), with nothing written in the `.html`.
 - **A second reference story,** the trip of RFC-010's example, told by both
   SDKs and checked with its timestamps (`scenarios/fixture-asset-state.json`).
+  The flow runtimes do not tell it yet.
 - **Ignition scenario:** declares 2.1 and serialises by RFC 8785 itself, since
   `json.dumps` is not JCS. Reproduces every shared JCS vector on CPython
   (`tests/test_ignition_jcs.py`: 34 accepted, 3 refused), and all 37 in Jython
