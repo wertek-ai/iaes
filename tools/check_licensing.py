@@ -11,13 +11,19 @@ that what it says stays true:
    a reader assumes.
 2. **Every package is MIT, by its metadata and by its file**: `license` in the
    three `package.json` and in `pyproject.toml` is `MIT`, and each package's
-   licence file is the MIT text. The Python sdist and wheel carry the package's
+   licence file is the MIT text, word for word (only the years may vary). The Python sdist and wheel carry the package's
    own licence file and not the repository's CC BY `LICENSE` or
    `IAES_SPEC.md`.
-3. **Every copyright notice and every author field names the holder exactly**:
-   `Gilberto Garza González`, in Unicode NFC (a decomposed "a" plus a combining
-   accent looks the same and is a different string to every tool that compares
-   it).
+3. **Every copyright notice and every author field names the holder exactly,
+   and alone**: `Gilberto Garza González`, in Unicode NFC (a decomposed "a" plus
+   a combining accent looks the same and is a different string to every tool
+   that compares it). A notice is any "Copyright <year>" (with or without
+   "(c)" or "©") or "© <year>".
+
+Not an author field here: `CITATION.cff`, `.zenodo.json` and the README's
+BibTeX. The name a citation is indexed under is a separate decision of the
+holder, made in its own commit; this guard checks only that `CITATION.cff`
+keeps the CC BY 4.0 licence.
 4. **SPDX headers agree with the side of their file**.
 5. **The specification still declares CC BY 4.0**: the repository `LICENSE`,
    `schema/` and `IAES_SPEC.md` listed under CC BY in `LICENSING.md`, the
@@ -81,8 +87,38 @@ SCHEMA_ID = re.compile(r'"\$id"\s*:\s*"https://iaes\.dev/schema/')
 # Regenerated, not edited (see the module docstring). TODO(PR 4): remove.
 LOCKFILES = {"npm/package-lock.json", "node-red/package-lock.json", "n8n-nodes/package-lock.json"}
 
-# A notice of copyright: "Copyright (c) <year> ...", "Copyright © <year> ...", "© <year> ...".
-COPYRIGHT = re.compile(r"(?i)(copyright\s*(\(c\)|©)\s*\d{4}|©\s*\d{4})")
+# A notice of copyright: "Copyright <year> ...", with or without "(c)" / "(C)" /
+# "©", or "© <year> ...", the year alone or a range or list ("2025-2026").
+# Group 1 is what follows the years: the holder, and whatever the line says
+# after it.
+COPYRIGHT = re.compile(r"(?i)(?:\bcopyright\b\s*(?:\(c\)|©)?|©)\s*\d{4}(?:\s*[-–,]\s*\d{4})*\s*(.*)")
+# Where the holder's name ends: a sentence or table boundary, or markup.
+NAME_END = re.compile(r"[.;|<>*\]]|\s{2,}")
+
+# The MIT License, word for word, as each package carries it. Only the years
+# may vary.
+MIT_TEXT = """MIT License
+
+Copyright (c) {years} {holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
 # Where such a line is a sample, not a notice: the frontier guard's own tests
 # show that naming the maintainer is allowed, with a line that does, and this
 # guard's tests write wrong notices and SPDX lines on purpose. Their SPDX
@@ -135,8 +171,29 @@ def matches(entry: str, path: str) -> bool:
     return path == entry
 
 
+def entries_of(sides: dict[str, list[str]], path: str) -> list[tuple[str, str]]:
+    """Every (side, entry) of LICENSING.md that covers PATH."""
+    return [(side, e) for side, es in sides.items() for e in es if matches(e, path)]
+
+
 def side_of(sides: dict[str, list[str]], path: str) -> list[str]:
-    return [side for side, es in sides.items() if any(matches(e, path) for e in es)]
+    return sorted({side for side, _ in entries_of(sides, path)})
+
+
+def is_mit_text(body: str) -> bool:
+    pattern = (re.escape(MIT_TEXT)
+               .replace(re.escape("{years}"), r"\d{4}(?:-\d{4})?")
+               .replace(re.escape("{holder}"), re.escape(HOLDER)))
+    return re.fullmatch(pattern, body.replace("\r\n", "\n")) is not None
+
+
+def names_only_the_holder(line: str) -> bool:
+    """A notice line names the holder, exactly and alone: the holder after the
+    years, then the end of the line or of the sentence. The holder followed by
+    a comma and another name, or another name alone, does not pass."""
+    m = COPYRIGHT.search(line)
+    name = NAME_END.split(m.group(1))[0].strip().rstrip(",").strip()
+    return name == HOLDER and unicodedata.is_normalized("NFC", line)
 
 
 def text(root: Path, rel: str) -> str | None:
@@ -180,10 +237,13 @@ def check(root: Path) -> list[str]:
         return cache[rel]
 
     # 1. Every tracked file under exactly one entry.
+    # Counted by entry, not by side: two entries of the same side covering one
+    # file are two answers that can drift apart.
     for path in files:
-        found = side_of(sides, path)
+        found = entries_of(sides, path)
         if len(found) != 1:
-            findings.append(f"{path}: under {len(found)} sides of LICENSING.md ({', '.join(found) or 'none'}); "
+            listed = ", ".join(f"{e} ({side})" for side, e in found) or "none"
+            findings.append(f"{path}: under {len(found)} entries of LICENSING.md ({listed}); "
                             "classify it in exactly one")
 
     # 2. Every package MIT, by metadata and by file.
@@ -197,8 +257,8 @@ def check(root: Path) -> list[str]:
             findings.append(f"{rel}: author is {author!r}, not {HOLDER!r} (NFC)")
     for rel in PACKAGE_LICENSES:
         body = text(root, rel)
-        if body is None or not body.startswith("MIT License\n"):
-            findings.append(f"{rel}: not the MIT License text")
+        if body is None or not is_mit_text(body):
+            findings.append(f"{rel}: not the MIT License text, word for word, with the holder's notice")
     pyproject = load_pyproject(root)
     project = pyproject.get("project", {})
     if project.get("license") != "MIT":
@@ -222,8 +282,9 @@ def check(root: Path) -> list[str]:
         if body is None:
             continue
         for n, line in enumerate(body.splitlines(), 1):
-            if COPYRIGHT.search(line) and (HOLDER not in line or not unicodedata.is_normalized("NFC", line)):
-                findings.append(f"{path}:{n}: a copyright notice that does not name {HOLDER!r} (NFC): {line.strip()}")
+            if COPYRIGHT.search(line) and not names_only_the_holder(line):
+                findings.append(f"{path}:{n}: a copyright notice that does not name {HOLDER!r} alone (NFC): "
+                                f"{line.strip()}")
 
     # 4. SPDX headers agree with their side.
     expected = {MIT: "MIT", CC_BY: "CC-BY-4.0"}

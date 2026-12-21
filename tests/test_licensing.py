@@ -80,7 +80,13 @@ def test_the_copy_holds(repo):
 
 def test_a_new_top_level_file_must_be_classified(repo):
     (repo / "ROADMAP.md").write_text("plans\n", encoding="utf-8")
-    assert findings(repo, "ROADMAP.md: under 0 sides")
+    assert findings(repo, "ROADMAP.md: under 0 entries")
+
+
+def test_two_entries_of_the_same_side_are_two_answers(repo):
+    # Both CC BY: one side, but two entries that can later disagree.
+    edit(repo, "LICENSING.md", "- `schema/`\n", "- `schema/`\n- `schema/asset-health.schema.json`\n")
+    assert findings(repo, "schema/asset-health.schema.json: under 2 entries")
 
 
 # 2. Every package MIT, by metadata and by file.
@@ -95,6 +101,17 @@ def test_package_license_must_be_mit(repo, pkg):
 def test_package_license_file_must_be_mit(repo, lic):
     (repo / lic).write_text("Creative Commons Attribution 4.0 International\n", encoding="utf-8")
     assert findings(repo, f"{lic}: not the MIT License text")
+
+
+def test_the_heading_alone_is_not_the_mit_text(repo):
+    (repo / "npm/LICENSE").write_text(f"MIT License\n\nCopyright (c) 2026 {guard.HOLDER}\n", encoding="utf-8")
+    assert findings(repo, "npm/LICENSE: not the MIT License text")
+
+
+def test_a_condition_dropped_from_the_mit_text_is_caught(repo):
+    edit(repo, "npm/LICENSE", "The above copyright notice and this permission notice shall be included in all\n"
+         "copies or substantial portions of the Software.\n\n", "")
+    assert findings(repo, "npm/LICENSE: not the MIT License text")
 
 
 def test_pyproject_license_files_keep_the_cc_by_license_out(repo):
@@ -137,6 +154,28 @@ def test_a_copyright_notice_names_the_holder(repo):
 def test_a_notice_written_with_the_symbol_counts(repo):
     (repo / "tools" / "extra.py").write_text("# © 2026 Someone Else\n", encoding="utf-8")
     assert findings(repo, "tools/extra.py:1: a copyright notice")
+
+
+@pytest.mark.parametrize("notice", [
+    "Copyright 2026 Someone Else",                       # no (c)
+    "Copyright (C) 2026 Someone Else",                   # capital C
+    "Copyright (c) 2025-2026 Someone Else",              # a range of years
+    f"Copyright (c) 2026 {guard.HOLDER}, Someone Else",  # the holder and another
+    f"Copyright (c) 2026 Someone Else and {guard.HOLDER}",
+])
+def test_a_notice_naming_anyone_else_is_caught(repo, notice):
+    (repo / "tools" / "extra.py").write_text(f"# {notice}\n", encoding="utf-8")
+    assert findings(repo, "tools/extra.py:1: a copyright notice")
+
+
+@pytest.mark.parametrize("notice", [
+    f"Copyright 2026 {guard.HOLDER}",
+    f"Copyright (c) 2025-2026 {guard.HOLDER}",
+    f"© 2026 {guard.HOLDER}. The name IAES is not licensed here.",
+])
+def test_a_notice_naming_the_holder_alone_passes(repo, notice):
+    (repo / "tools" / "extra.py").write_text(f"# {notice}\n", encoding="utf-8")
+    assert not findings(repo, "tools/extra.py")
 
 
 # 4. SPDX agrees with the side of its file.

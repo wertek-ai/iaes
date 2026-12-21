@@ -20,16 +20,13 @@ history in `IAES_SPEC.md` has the specification's side; this is the packages'.
 ### Licence: the code is MIT
 
 **From 2.1.0 the code is MIT; 2.0.2 and earlier were published under CC BY 4.0,
-and stay so.** The specification (the text, `schema/`, the RFCs, the normative
-profile and the conformance vectors) stays CC BY 4.0. `LICENSING.md` is the one
-place that says which licence applies to each file.
+and stay so.** The specification stays CC BY 4.0. Which licence applies to each
+file of the repository is said in one place, `LICENSING.md`, and not repeated
+here.
 
-| | 2.0.2 and earlier | from 2.1.0 |
+| package | 2.0.2 and earlier | from 2.1.0 |
 |---|---|---|
 | `@iaes/sdk`, `node-red-contrib-iaes`, `n8n-nodes-iaes`, `iaes` | CC BY 4.0 | MIT |
-| the copies of the schemas in `@iaes/sdk` and `iaes` | CC BY 4.0 | MIT in the package; `schema/` stays CC BY 4.0 |
-| `tools/`, `tests/`, `scenarios/` | CC BY 4.0 | MIT |
-| the specification | CC BY 4.0 | CC BY 4.0 |
 
 - The copyright holder and the `author` of every package is Gilberto Garza
   González; Wertek AI maintains them.
