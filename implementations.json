@@ -87,9 +87,9 @@
         "build: work_order_intent, completion, spare_part_usage, sensor_registration, hierarchy, asset_state",
         "vocabulary: 1 of 15 enumerations"
       ],
-      "note": "A microcontroller runtime, deliberately narrow. Its conformance is checked in its own repository's CI, not here, so tests/test_surface.py does not verify this row -- which is itself a gap, and stated rather than left implied.",
+      "note": "A microcontroller runtime, deliberately narrow. It emits events that declare spec_version \"1.4\", which the 2.x envelope schema rejects ('^2\\.[0-9]+$'), so it is not a wire-conformant IAES 2.x producer. Its repository's end-to-end check validates the first event on the wire with this repository's validator and has failed on exactly that since 2026-11-08 (master, bea07de); its content_hash check passes. tests/test_surface.py does not verify this row, which is itself a gap, stated rather than left implied.",
       "claims_profile": false,
-      "claim_note": "A deliberately narrow microcontroller runtime: two of eight builders, one of fifteen enumerations. Wire-conformant, and not an SDK."
+      "claim_note": "A deliberately narrow microcontroller runtime: two of eight builders, one of fifteen enumerations. Not an SDK, and not wire-conformant to IAES 2.x: it emits spec_version 1.4."
     }
   }
 }
