@@ -424,7 +424,7 @@ BibTeX:
 
 ```bibtex
 @software{garza_iaes_2026,
-  author       = {Garza, Gilberto},
+  author       = {Garza González, Gilberto},
   title        = {Industrial Asset Event Standard (IAES)},
   version      = {2.1},
   year         = {2026},
