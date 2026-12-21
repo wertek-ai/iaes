@@ -156,11 +156,7 @@ def _usa_jcs(spec_version: Optional[str]) -> bool:
     return m is not None and int(m.group(1)) >= 1
 
 
-#: Marks an omitted ``spec_version``, which is not the same as ``None``.
-_OMITTED: Any = object()
-
-
-def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = _OMITTED) -> str:
+def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str]) -> str:
     """SHA-256 prefix (16 chars) of the data payload for idempotency.
 
     The rule follows the ``spec_version`` the event declares (IAES-RFC-011, §5):
@@ -175,7 +171,8 @@ def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = _OM
     moved every such call to RFC 8785 on upgrade, silently, for events that
     still declare 2.0 -- a consumer recomputing their hash would no longer find
     them. A default of 2.0 would be wrong just as silently for a 2.1 event. No
-    default is right for both, so there is none: omitting it raises.
+    default is right for both, so there is none: the parameter is required, and
+    the signature says so (``inspect.signature`` shows no default).
 
     Args:
         data: The ``data`` dict from an IAES event (None values excluded).
@@ -191,13 +188,6 @@ def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = _OM
             infinity, an integer beyond the largest double, a lone surrogate.
             The producer omits ``content_hash`` (it is optional).
     """
-    if spec_version is _OMITTED:
-        raise TypeError(
-            "compute_content_hash() requires the spec_version the event declares, "
-            "e.g. compute_content_hash(event['data'], event.get('spec_version')); "
-            "pass None for an event that declares none. The rule depends on it "
-            "(IAES-RFC-011), and no default is right for both 2.0 and 2.1 events."
-        )
     if _usa_jcs(spec_version):
         return hashlib.sha256(canonical_json(data).encode("utf-8")).hexdigest()[:16]
     canonical = json.dumps(

@@ -708,8 +708,12 @@ class TestPreCut21:
         import pytest
 
         data = {"9": 1, "10": 2, "value": 1e-7}
-        with pytest.raises(TypeError, match="requires the spec_version"):
+        with pytest.raises(TypeError, match="spec_version"):
             iaes.compute_content_hash(data)
+        # Required in the signature itself, so help() and tools that read it agree.
+        import inspect
+        param = inspect.signature(iaes.compute_content_hash).parameters["spec_version"]
+        assert param.default is inspect.Parameter.empty
         # None and an explicit 2.0 are the 2.0 rule; 2.1 is RFC 8785, and here they differ.
         assert iaes.compute_content_hash(data, None) == iaes.compute_content_hash(data, "2.0")
         assert iaes.compute_content_hash(data, "2.0") != iaes.compute_content_hash(data, "2.1")

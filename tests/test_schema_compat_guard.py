@@ -179,6 +179,30 @@ def test_rewording_or_reordering_a_rule_is_not_a_change(tmp_path):
     assert code == 0, out
 
 
+def test_a_field_named_like_an_annotation_is_still_compared(tmp_path):
+    """Inside `properties` a key is a field's NAME. work_order_intent has a field called
+    `title`; a rule that tightens it must not be skipped as if it were an annotation."""
+    def schema(max_length):
+        return {"type": "object", "properties": {"data": {"type": "object", "allOf": [
+            {"if": {"required": ["urgent"]},
+             "then": {"properties": {"title": {"type": "string", "maxLength": max_length}}}}]}}}
+    repo = _released(tmp_path, schema(200))
+    _write(repo, "released.schema.json", schema(20))
+    code, out = _check(repo)
+    assert code == 1, out
+
+
+def test_a_const_value_is_compared_as_data(tmp_path):
+    """`const` holds a value, not a schema: a key in it named `description` is data."""
+    def schema(value):
+        return {"type": "object", "properties": {"data": {"type": "object", "allOf": [
+            {"if": {"properties": {"kind": {"const": {"description": value}}}}, "then": {"required": ["why"]}}]}}}
+    repo = _released(tmp_path, schema("a"))
+    _write(repo, "released.schema.json", schema("b"))
+    code, out = _check(repo)
+    assert code == 1, out
+
+
 BASE = {"type": "object", "properties": {"data": {"type": "object", "properties": {
     "kind": {"type": "string"}}}}}
 COND = {"if": {"properties": {"kind": {"const": "a"}}, "required": ["kind"]}, "then": {"required": ["why"]}}

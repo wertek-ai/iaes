@@ -170,14 +170,33 @@ def walk(old, new, path, breaks, declared=""):
 ANNOTATIONS = frozenset(("description", "title", "examples", "$comment", "default"))
 
 
+# Keywords whose value is a map from NAMES to subschemas. Inside them a key is a
+# field's name, not a keyword: a data field may well be called "title" or
+# "description" (maintenance.work_order_intent has a `title`), and stripping it
+# by name would hide a change to its constraint.
+NAME_MAPS = frozenset(("properties", "patternProperties", "$defs", "definitions", "dependentSchemas"))
+# Keywords whose value is data, compared as it is.
+LITERALS = frozenset(("const", "enum"))
+
+
 def _rule(schema):
     """A subschema reduced to what decides validity, as a comparable string."""
     def strip(x):
-        if isinstance(x, dict):
-            return {k: strip(v) for k, v in x.items() if k not in ANNOTATIONS}
         if isinstance(x, list):
             return [strip(v) for v in x]
-        return x
+        if not isinstance(x, dict):
+            return x
+        out = {}
+        for k, v in x.items():
+            if k in ANNOTATIONS:
+                continue
+            if k in LITERALS:
+                out[k] = v
+            elif k in NAME_MAPS and isinstance(v, dict):
+                out[k] = {name: strip(sub) for name, sub in v.items()}
+            else:
+                out[k] = strip(v)
+        return out
     return json.dumps(strip(schema), sort_keys=True, ensure_ascii=False)
 
 
