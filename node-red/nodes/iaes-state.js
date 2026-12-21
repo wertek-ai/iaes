@@ -36,8 +36,7 @@ module.exports = function (RED) {
    * give. Anything else is "not given". Nothing falsy may reach the SDK: its
    * builder fills a falsy timestamp with the current time.
    */
-  function transitionTime(fields, msg) {
-    const raw = fields.timestamp != null ? fields.timestamp : msg.timestamp;
+  function transitionTime(raw) {
     if (typeof raw === "string") return raw.trim() === "" ? undefined : raw;
     if (typeof raw === "number") return Number.isFinite(raw) ? new Date(raw) : undefined;
     if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? undefined : raw;
@@ -64,12 +63,20 @@ module.exports = function (RED) {
       } else if (typeof msg.payload === "object" && msg.payload !== null) {
         fields = msg.payload;
       }
-      const pick = (name) => (fields[name] != null ? fields[name] : msg[name] != null ? msg[name] : undefined);
+      // A field the message carries is what the message says, as given, even
+      // when it is null or "": the payload first, then msg. Only a field the
+      // message does not carry at all takes the editor's value. Otherwise an
+      // explicit `down_kind: null` would be replaced by the editor's "planned",
+      // and the event would assert what nobody said.
+      const has = (obj, name) => Object.prototype.hasOwnProperty.call(obj, name);
+      const given = (name) => has(fields, name) || has(msg, name);
+      const fromMessage = (name) => (has(fields, name) ? fields[name] : msg[name]);
+      const field = (name, editorValue) => (given(name) ? fromMessage(name) : editorValue);
 
       // For asset.state the timestamp IS the fact (IAES_SPEC.md, asset.state,
       // rule 2). "Now" would be a valid event and a wrong down interval, so
       // this node never supplies it.
-      const timestamp = transitionTime(fields, msg);
+      const timestamp = transitionTime(fromMessage("timestamp"));
       if (timestamp === undefined) {
         refuse(
           "asset.state not sent: set msg.timestamp (or payload.timestamp) to the instant of the transition. " +
@@ -79,7 +86,7 @@ module.exports = function (RED) {
         return;
       }
 
-      const state = pick("state") || configured(config.state);
+      const state = field("state", configured(config.state));
       // The editor's values for one state apply to events of that state only:
       // they are a default for "when the asset goes down" or "when it comes
       // back up". What the MESSAGE says goes to the SDK as given, and a
@@ -94,13 +101,13 @@ module.exports = function (RED) {
           source: msg.source || config.source || "node_red",
           timestamp,
           state,
-          down_kind: pick("down_kind") || (whenDown ? configured(config.downKind) : undefined),
-          down_cause: pick("down_cause") || (whenDown ? configured(config.downCause) : undefined),
-          up_mode: pick("up_mode") || (whenUp ? configured(config.upMode) : undefined),
-          previous_state: pick("previous_state") || configured(config.previousState),
-          detail: pick("detail") || configured(config.detail),
-          work_order_id: pick("work_order_id") || undefined,
-          reason: pick("reason") || configured(config.reason),
+          down_kind: field("down_kind", whenDown ? configured(config.downKind) : undefined),
+          down_cause: field("down_cause", whenDown ? configured(config.downCause) : undefined),
+          up_mode: field("up_mode", whenUp ? configured(config.upMode) : undefined),
+          previous_state: field("previous_state", configured(config.previousState)),
+          detail: field("detail", configured(config.detail)),
+          work_order_id: field("work_order_id", undefined),
+          reason: field("reason", configured(config.reason)),
           asset_name: msg.asset_name || configured(config.assetName),
           plant: msg.plant || configured(config.plant),
           area: msg.area || configured(config.area),

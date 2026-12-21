@@ -139,7 +139,9 @@
     and the second would be dropped as a duplicate, so this type is deduplicated by <code>event_id</code>.</dd>
   </dl>
   <h3>Details</h3>
-  <p>The message wins over the editor. The editor's <i>When down</i> values apply only to a down event, and its
+  <p>The message wins over the editor. A field the message carries goes to the event as given, even
+  <code>null</code> or empty: the editor never fills in what the message said. Only a field the message does not
+  carry takes the editor's value. The editor's <i>When down</i> values apply only to a down event, and its
   <i>When up</i> value only to an up event, so one node can carry both defaults.</p>
   <p>The event is checked against the published schema before it leaves. A down state must say whether it was planned
   (<code>down_kind</code>), an up state carries no down fields, and a published <code>down_cause</code> must agree

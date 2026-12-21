@@ -81,6 +81,9 @@ with the `data` fields (`down_kind`, `down_cause`, `up_mode`, `previous_state`, 
 since the epoch). For this type the timestamp is the fact a consumer computes a down interval from, so the node never
 fills it with the time of sending: without it, it sends nothing and raises an error.
 
+A field the message carries goes to the event as given, even `null` or empty: the editor's values fill only the
+fields the message does not carry. A `down_kind: null` is therefore refused, never turned into the editor's kind.
+
 The event is validated against the published schema before it leaves (a down state must say whether it was planned,
 an up state carries no down fields), and it carries no `content_hash`. The editor's lists come from the SDK.
 

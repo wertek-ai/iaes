@@ -102,6 +102,50 @@ describe("iaes-state builds asset.state with the SDK", () => {
   });
 });
 
+describe("a field the message carries is not replaced by the editor, even null or empty", () => {
+  // The editor says "planned"; the message says nothing usable about the kind.
+  // Filling it in would assert a planned stop nobody reported.
+  for (const [label, value] of [["null", null], ["empty", ""]]) {
+    it(`down_kind ${label} in the message: not sent, and never "planned" from the editor`, () => {
+      const { outputs, errors } = sendInput(createNode({ downKind: "planned" }), {
+        payload: { state: "down", down_kind: value }, timestamp: T,
+      });
+      assert.equal(outputs.length, 0, "the editor's kind must not fill a kind the message gave");
+      assert.match(errors[0].message, /invalid/);
+    });
+  }
+
+  it("down_kind null on msg (not in the payload) counts as given too", () => {
+    const { outputs } = sendInput(createNode({ downKind: "planned" }), { payload: "down", down_kind: null, timestamp: T });
+    assert.equal(outputs.length, 0);
+  });
+
+  it("an empty down_kind on an up event is refused, not dropped", () => {
+    const { outputs, errors } = sendInput(createNode({}), { payload: { state: "up", down_kind: "" }, timestamp: T });
+    assert.equal(outputs.length, 0);
+    assert.match(errors[0].message, /invalid/);
+  });
+
+  it("an empty state in the message is refused, not replaced by the editor's", () => {
+    const { outputs } = sendInput(createNode({ state: "up" }), { payload: { state: "" }, timestamp: T });
+    assert.equal(outputs.length, 0);
+  });
+
+  it("previous_state null in the message: the editor's previous state is not used", () => {
+    const { outputs, errors } = sendInput(createNode({ previousState: "down" }), {
+      payload: { state: "up", previous_state: null }, timestamp: T,
+    });
+    assert.deepEqual(errors, []);
+    assert.notEqual(outputs[0].payload.data.previous_state, "down");
+  });
+
+  it("a field the message does not carry still takes the editor's value", () => {
+    const { outputs, errors } = sendInput(createNode({ downKind: "planned" }), { payload: "down", timestamp: T });
+    assert.deepEqual(errors, []);
+    assert.equal(outputs[0].payload.data.down_kind, "planned");
+  });
+});
+
 describe("the timestamp is the fact: without it nothing is sent", () => {
   for (const [label, msg] of [
     ["absent", { payload: "down" }],
@@ -203,11 +247,22 @@ describe("the editor's lists come from the SDK, which takes them from the schema
   });
 
   it("the .html writes none of them", () => {
+    // In the markup: every <select> and <datalist> is empty, and the only
+    // <option> is the bare template the script fills from the endpoint. This
+    // holds whatever the spelling, e.g. `<option value=planned>`.
+    for (const m of HTML.matchAll(/<(select|datalist)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+      assert.equal(m[2].trim(), "", `iaes-state.html writes inside ${m[0].slice(0, 40)}…; the list must come from the endpoint`);
+    }
+    for (const m of HTML.matchAll(/<option\b([^>]*)>([^<]*)/gi)) {
+      assert.equal(m[1].trim() + m[2].trim(), "", `iaes-state.html writes ${m[0]}; the list must come from the endpoint`);
+    }
+    // In the script: no value as a literal, quoted or as an unquoted attribute.
     const values = Object.values(served()).flat();
     for (const v of values) {
-      for (const written of [`"${v}"`, `'${v}'`, `>${v}</option`]) {
+      for (const written of [`"${v}"`, `'${v}'`, `\`${v}\``]) {
         assert.ok(!HTML.includes(written), `iaes-state.html writes ${written}; the list must come from the endpoint`);
       }
+      assert.ok(!new RegExp(`value\\s*=\\s*${v}\\b`, "i").test(HTML), `iaes-state.html writes value=${v}`);
     }
   });
 });
