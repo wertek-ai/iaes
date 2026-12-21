@@ -44,7 +44,7 @@ dev = ["pytest>=7.0", "jsonschema>=4.0", "referencing>=0.30", "httpx>=0.24", "py
 Homepage = "https://iaes.dev"
 Documentation = "https://iaes.dev"
 Repository = "https://github.com/wertek-ai/iaes"
-Changelog = "https://github.com/wertek-ai/iaes/blob/main/IAES_SPEC.md#version-history"
+Changelog = "https://github.com/wertek-ai/iaes/blob/main/CHANGELOG.md"
 Specification = "https://github.com/wertek-ai/iaes/blob/main/IAES_SPEC.md"
 
 [tool.hatch.build.targets.sdist]
