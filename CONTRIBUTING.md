@@ -152,6 +152,8 @@ vulnerability, or any data from a real installation.
 
 ## Licence
 
-Contributions to this repository are made under the licence in
-[`LICENSE`](LICENSE) (CC BY 4.0). The published SDKs carry their own licences,
-stated in their package metadata.
+A contribution is made under the licence of the part it changes: the
+specification under CC BY 4.0 ([`LICENSE`](LICENSE)), the code under the MIT
+License. [`LICENSING.md`](LICENSING.md) is the one place that says which part
+each file belongs to; a new top-level file or directory is added there in the
+same pull request, or `tools/check_licensing.py` fails.

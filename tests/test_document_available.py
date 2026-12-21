@@ -6,7 +6,7 @@ invariant. The multi-part case proves it: "not in the registry" is true and
 teaches a reader to add an entry for a family whose availability cannot be
 answered, which would institutionalise the next defect.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import json

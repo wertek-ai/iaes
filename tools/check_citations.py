@@ -34,7 +34,7 @@ Two limits, stated rather than discovered:
     after this limit was measured against it, and its citations went from four
     unchecked to none.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import re

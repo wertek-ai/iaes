@@ -26,8 +26,8 @@
     "reliability",
     "node-red"
   ],
-  "author": "Wertek AI <engineering@wertek.ai>",
-  "license": "CC-BY-4.0",
+  "author": "Gilberto Garza González",
+  "license": "MIT",
   "homepage": "https://iaes.dev",
   "repository": {
     "type": "git",

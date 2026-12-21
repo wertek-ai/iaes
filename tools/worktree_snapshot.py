@@ -21,7 +21,7 @@ changed would consult the same normalisation that hides it.
 The tree may therefore start dirty and end dirty. It has to be the *same*
 dirty, byte for byte.
 
-SPDX-License-Identifier: CC-BY-4.0
+SPDX-License-Identifier: MIT
 """
 
 import hashlib
