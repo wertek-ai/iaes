@@ -85,7 +85,7 @@ def _build_envelope(
     }
     # Same key order as before: the hash sits between source and asset.
     if with_content_hash:
-        envelope["content_hash"] = compute_content_hash(clean_data)
+        envelope["content_hash"] = compute_content_hash(clean_data, envelope["spec_version"])
     envelope.update({
         "asset": {
             "asset_id": asset_id,

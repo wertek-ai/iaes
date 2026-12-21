@@ -21,6 +21,16 @@ block: the promise is between releases, and no consumer was built against a
 schema that was never released. Without a release tag the guard fails closed
 and judges every schema as released.
 
+What it reads: properties, items, additionalProperties and definitions, and the
+composition keywords (allOf, if/then/else, not, anyOf, oneOf). A composed rule
+that is new or different is treated as narrowing, since proving it wider is a
+containment problem this guard does not solve; one that is gone widens. What it
+does NOT read, and so cannot guard: a NEW property whose constraints narrow a
+field payloads already carried (asset.state's spec_version and content_hash are
+of that kind; adding an optional field is MINOR, and the guard cannot tell the
+two apart), const, $ref targets, patternProperties, propertyNames,
+dependentRequired/dependentSchemas, prefixItems and contains.
+
 Exit codes: 0 compatible, 1 breaking change found, 2 usage or IO error.
 
 Deliberately written without dependencies: it has to run in CI before anything
@@ -150,6 +160,100 @@ def walk(old, new, path, breaks, declared=""):
                     ))
             else:
                 walk(o, n, "%s.%s" % (here, key), breaks, declared)
+
+    check_combinators(old, new, here, breaks)
+
+
+# Keywords that only annotate: changing them changes no verdict. Stripped before
+# two composed subschemas are compared, so a reworded description inside an
+# if/then is not reported as a new rule.
+ANNOTATIONS = frozenset(("description", "title", "examples", "$comment", "default"))
+
+
+def _rule(schema):
+    """A subschema reduced to what decides validity, as a comparable string."""
+    def strip(x):
+        if isinstance(x, dict):
+            return {k: strip(v) for k, v in x.items() if k not in ANNOTATIONS}
+        if isinstance(x, list):
+            return [strip(v) for v in x]
+        return x
+    return json.dumps(strip(schema), sort_keys=True, ensure_ascii=False)
+
+
+def check_combinators(old, new, where, breaks):
+    """§4.2 — Narrowing by composition: allOf, if/then/else, not, anyOf, oneOf.
+
+    These keywords carry constraints that are not on any one property -- "a down
+    state requires down_kind" lives in an allOf of if/then -- so the property
+    checks above never see them. Proving that a changed composition is wider
+    than the old one is a containment problem between schemas, which a guard
+    without dependencies cannot settle. So the rule is the one already applied
+    to a changed pattern: a constraint that is new or different is treated as
+    narrowing unless proven otherwise; a constraint that is gone widens, which
+    §4.1 allows.
+
+    allOf, if/then/else and not ADD constraints: a new or changed one narrows.
+    anyOf offers ALTERNATIVES: losing one narrows, gaining one widens -- except
+    that an anyOf where there was none is itself a new constraint. oneOf also
+    narrows by gaining one, since an instance that matched exactly one
+    alternative may now match two, so any change to it narrows.
+    """
+    # allOf: every member is a constraint of its own. Compared as a multiset,
+    # so reordering the members is not a change.
+    old_all = [_rule(s) for s in old.get("allOf") or []]
+    new_all = [_rule(s) for s in new.get("allOf") or []]
+    remaining = list(old_all)
+    for rule in new_all:
+        if rule in remaining:
+            remaining.remove(rule)
+        else:
+            breaks.append((
+                where, "allOf constraint added or changed", rule[:160],
+                "a member of allOf is one more rule every payload must pass; "
+                "a new or different one cannot be assumed wider",
+            ))
+
+    # if/then/else is one rule: the condition and its consequences together.
+    old_cond = {k: old[k] for k in ("if", "then", "else") if k in old}
+    new_cond = {k: new[k] for k in ("if", "then", "else") if k in new}
+    if new_cond and _rule(new_cond) != _rule(old_cond):
+        breaks.append((
+            where, "conditional (if/then/else) added or changed", _rule(new_cond)[:160],
+            "a payload that meets the condition now has to meet a rule it did not",
+        ))
+
+    # not: one more thing a payload may not be.
+    if "not" in new and ("not" not in old or _rule(new["not"]) != _rule(old["not"])):
+        breaks.append((
+            where, "'not' added or changed", _rule(new["not"])[:160],
+            "a payload that used to pass may be exactly what is now excluded",
+        ))
+
+    # anyOf: alternatives.
+    if "anyOf" in new:
+        if "anyOf" not in old:
+            breaks.append((
+                where, "anyOf added", "%d alternative(s)" % len(new["anyOf"]),
+                "a payload now has to match one of them, where before nothing was asked",
+            ))
+        else:
+            kept = {_rule(s) for s in new["anyOf"]}
+            for s in old["anyOf"]:
+                if _rule(s) not in kept:
+                    breaks.append((
+                        where, "anyOf alternative removed or changed", _rule(s)[:160],
+                        "a payload that matched only this alternative now matches none",
+                    ))
+
+    # oneOf: exclusive alternatives. Any change can reject a valid payload.
+    if "oneOf" in new and ("oneOf" not in old or
+                           sorted(_rule(s) for s in new["oneOf"]) != sorted(_rule(s) for s in old["oneOf"])):
+        breaks.append((
+            where, "oneOf added or changed", "%d alternative(s)" % len(new["oneOf"]),
+            "losing an alternative rejects what matched it; gaining one can make a "
+            "payload match two, which oneOf rejects",
+        ))
 
 
 def check_property(old, new, where, breaks):

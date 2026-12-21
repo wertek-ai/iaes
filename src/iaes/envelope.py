@@ -138,15 +138,16 @@ def canonical_json(value: Any) -> str:
 
 
 #: The only spec_version form that selects RFC 8785: ``2.<minor>``, with the
-#: minor read as a number (so ``2.10`` is later than ``2.9``). The same
-#: expression is in the TypeScript SDK.
-_SPEC_VERSION_2X = re.compile(r"2\.([0-9]+)")
+#: minor read as a number (so ``2.10`` is later than ``2.9``) and written
+#: without leading zeros (``2.01`` is not a 2.x version, and keeps the 2.0
+#: rule). The same expression is in the TypeScript SDK.
+_SPEC_VERSION_2X = re.compile(r"2\.(0|[1-9][0-9]*)")
 
 def _usa_jcs(spec_version: Optional[str]) -> bool:
     """IAES-RFC-011 and IAES_SPEC.md, Producer Guidelines, recommended behavior 6.
 
     JCS when the event declares ``2.<minor>`` with minor 1 or later. Anything
-    else -- absent, ``2.0``, ``3``, ``2.1-rc`` -- keeps the 2.0 computation:
+    else -- absent, ``2.0``, ``3``, ``2.1-rc``, ``2.01`` -- keeps the 2.0 computation:
     an implementation does not guess the rule of a version it cannot read.
     """
     if not isinstance(spec_version, str):
@@ -155,7 +156,11 @@ def _usa_jcs(spec_version: Optional[str]) -> bool:
     return m is not None and int(m.group(1)) >= 1
 
 
-def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = SPEC_VERSION) -> str:
+#: Marks an omitted ``spec_version``, which is not the same as ``None``.
+_OMITTED: Any = object()
+
+
+def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = _OMITTED) -> str:
     """SHA-256 prefix (16 chars) of the data payload for idempotency.
 
     The rule follows the ``spec_version`` the event declares (IAES-RFC-011, §5):
@@ -165,19 +170,34 @@ def compute_content_hash(data: Dict[str, Any], spec_version: Optional[str] = SPE
     the 2.0 computation, so an event built as 2.0 and retried after an upgrade
     keeps its hash and is not counted twice.
 
+    ``spec_version`` is REQUIRED. It used to be optional: in 2.0.x an omitted
+    version meant the 2.0 rule, and a default of this SDK's version would have
+    moved every such call to RFC 8785 on upgrade, silently, for events that
+    still declare 2.0 -- a consumer recomputing their hash would no longer find
+    them. A default of 2.0 would be wrong just as silently for a 2.1 event. No
+    default is right for both, so there is none: omitting it raises.
+
     Args:
         data: The ``data`` dict from an IAES event (None values excluded).
-        spec_version: The version the event declares. Omitted: this SDK's
-            (``SPEC_VERSION``). ``None``: the event declares none.
+        spec_version: The version the event declares, normally
+            ``event["spec_version"]``. ``None``: the event declares none.
 
     Returns:
         First 16 hex characters of the SHA-256 digest.
 
     Raises:
+        TypeError: when ``spec_version`` is omitted.
         ValueError: under RFC 8785, for a value it cannot serialise -- NaN, an
             infinity, an integer beyond the largest double, a lone surrogate.
             The producer omits ``content_hash`` (it is optional).
     """
+    if spec_version is _OMITTED:
+        raise TypeError(
+            "compute_content_hash() requires the spec_version the event declares, "
+            "e.g. compute_content_hash(event['data'], event.get('spec_version')); "
+            "pass None for an event that declares none. The rule depends on it "
+            "(IAES-RFC-011), and no default is right for both 2.0 and 2.1 events."
+        )
     if _usa_jcs(spec_version):
         return hashlib.sha256(canonical_json(data).encode("utf-8")).hexdigest()[:16]
     canonical = json.dumps(

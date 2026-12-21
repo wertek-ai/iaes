@@ -217,6 +217,8 @@ def validation_cases():
          state_event({"state": "up"}, spec_version="2.10"), True)
     case("schema.asset.state.declared_2_0", "asset.state does not exist in 2.0: an event of this type declares 2.1 or later",
          state_event({"state": "up"}, spec_version="2.0"), False)
+    case("schema.asset.state.leading_zero_minor", "a minor is written without leading zeros: 2.01 is not 2.1",
+         state_event({"state": "up"}, spec_version="2.01"), False)
     case("schema.asset.state.up_with_down_kind", "an up state carries no down_kind",
          state_event({"state": "up", "down_kind": "planned"}), False)
     case("schema.asset.state.up_with_down_cause", "an up state carries no down_cause, published or not",
@@ -435,6 +437,7 @@ def hash_cases():
         ("2.0", "2.0", "2.0", "2.0 keeps the 2.0 rule"),
         ("2.1", "2.1", "jcs", "2.1 hashes by RFC 8785"),
         ("2.10", "2.10", "jcs", "the minor is a number: 2.10 is later than 2.1, not a string below it"),
+        ("2.01", "2.01", "2.0", "a minor is written without leading zeros: 2.01 is not a 2.x version, so it keeps the 2.0 rule"),
         ("3", "3", "2.0", "not 2.<minor>: an implementation does not guess the rule of a version it cannot read"),
         ("2.1-rc", "2.1-rc", "2.0", "not 2.<minor>: a suffix is not a minor"),
     ]

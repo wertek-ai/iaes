@@ -96,16 +96,17 @@ function jcsString(s: string): string {
 
 /**
  * The only spec_version form that selects RFC 8785: `2.<minor>`, with the
- * minor read as a number (so `2.10` is later than `2.9`). The same expression
- * is in the Python SDK.
+ * minor read as a number (so `2.10` is later than `2.9`) and written without
+ * leading zeros (`2.01` is not a 2.x version, and keeps the 2.0 rule). The
+ * same expression is in the Python SDK.
  */
-const SPEC_VERSION_2X = /^2\.([0-9]+)$/;
+const SPEC_VERSION_2X = /^2\.(0|[1-9][0-9]*)$/;
 
 /**
  * IAES-RFC-011 and IAES_SPEC.md, Producer Guidelines, recommended behavior 6.
  *
  * JCS when the event declares `2.<minor>` with minor 1 or later. Anything else
- * -- absent, `2.0`, `3`, `2.1-rc` -- keeps the 2.0 computation: an
+ * -- absent, `2.0`, `3`, `2.1-rc`, `2.01` -- keeps the 2.0 computation: an
  * implementation does not guess the rule of a version it cannot read.
  */
 function usesJcs(specVersion: string | null | undefined): boolean {
@@ -124,10 +125,16 @@ function usesJcs(specVersion: string | null | undefined): boolean {
  * `2.<minor>` -- keeps the 2.0 computation, so an event built as 2.0 and
  * retried after an upgrade keeps its hash and is not counted twice.
  *
- * Omitting the argument means this SDK's own version (`SPEC_VERSION`).
- * Passing `event.spec_version` from an event that has none means absent, as
- * in the Python SDK, where that value is `None`.
+ * `specVersion` is REQUIRED, normally `event.spec_version`. Passing it from an
+ * event that has none (`undefined`) or `null` means absent, as in the Python
+ * SDK, where that value is `None`. It used to be optional: in 2.0.x an omitted
+ * version meant the 2.0 rule, and a default of this SDK's version would have
+ * moved every such call to RFC 8785 on upgrade, silently, for events that
+ * still declare 2.0. A default of 2.0 would be wrong just as silently for a
+ * 2.1 event. No default is right for both, so there is none: omitting it
+ * throws, and the type requires it.
  *
+ * @throws TypeError when `specVersion` is omitted.
  * @throws Error under RFC 8785, for a value it cannot serialise: NaN, an
  *   infinity (which is also what an integer beyond the largest double parses
  *   to), a lone surrogate, or something that is not a JSON value. The producer
@@ -135,12 +142,21 @@ function usesJcs(specVersion: string | null | undefined): boolean {
  */
 export function computeContentHash(
   data: Record<string, unknown>,
-  specVersion?: string | null,
+  specVersion: string | null | undefined,
 ): string {
-  // `arguments.length`, not a default parameter: a default would turn an
-  // explicitly absent spec_version (undefined) into this SDK's version.
-  const declared = arguments.length < 2 ? SPEC_VERSION : specVersion;
-  const canonical = usesJcs(declared) ? canonicalJson(data) : JSON.stringify(sortKeys(data));
+  // `arguments.length`, not the value: an explicitly absent spec_version
+  // (undefined, from an event without one) is a valid argument; leaving the
+  // argument out is not. The type catches it in TypeScript; this catches it
+  // in JavaScript.
+  if (arguments.length < 2) {
+    throw new TypeError(
+      "computeContentHash() requires the spec_version the event declares, " +
+        "e.g. computeContentHash(event.data, event.spec_version); pass null for " +
+        "an event that declares none. The rule depends on it (IAES-RFC-011), " +
+        "and no default is right for both 2.0 and 2.1 events.",
+    );
+  }
+  const canonical = usesJcs(specVersion) ? canonicalJson(data) : JSON.stringify(sortKeys(data));
   return createHash("sha256").update(canonical, "utf8").digest("hex").slice(0, 16);
 }
 
@@ -252,7 +268,7 @@ export function buildEnvelope(opts: {
     correlation_id: opts.correlationId,
     timestamp: opts.timestamp,
     source: opts.source,
-    content_hash: opts.withContentHash === false ? "" : computeContentHash(cleanData),
+    content_hash: opts.withContentHash === false ? "" : computeContentHash(cleanData, SPEC_VERSION),
     asset: opts.asset,
     data: cleanData,
   };
