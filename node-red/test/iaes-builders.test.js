@@ -214,6 +214,15 @@ describe("the message as given wins over the editor", () => {
     assert.match(errors[0].message, /quantity_used in msg\.payload, on msg or in the editor/);
   });
 
+  it("source_event_id null is omitted, and the chain the message names is kept", () => {
+    const chain = "11111111-2222-3333-4444-555555555555";
+    const { outputs, errors } = sendInput(createNode("iaes-hierarchy", {}),
+      { payload: MINIMAL["iaes-hierarchy"], correlation_id: chain, source_event_id: null });
+    assert.deepEqual(errors, []);
+    assert.equal(outputs[0].payload.correlation_id, chain);
+    assert.ok(!("source_event_id" in outputs[0].payload));
+  });
+
   it("correlation_id null on msg starts a new chain, as in every builder", () => {
     const { outputs, errors } = sendInput(createNode("iaes-hierarchy", {}),
       { payload: MINIMAL["iaes-hierarchy"], correlation_id: null, source_event_id: null });

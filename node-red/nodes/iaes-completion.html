@@ -137,7 +137,8 @@
   <code>source</code>, <code>asset_name</code>, <code>plant</code> and <code>area</code> on <code>msg</code> too
   (never in <code>payload</code>). Only a field the message does not carry takes the editor's value, and a blank in
   the editor means "not set", except Source, which is then <code>node_red</code>. <code>correlation_id</code> and
-  <code>source_event_id</code> come from <code>msg</code> only: absent or <code>null</code>, a new chain starts.</p>
+  <code>source_event_id</code> come from <code>msg</code> only; a <code>correlation_id</code> absent or
+  <code>null</code> starts a new chain, and a <code>source_event_id</code> absent or <code>null</code> is omitted.</p>
   <p>The event is checked against the published schema before it leaves. A required field nobody gave, or an event
   that breaks a rule, is not sent, and the error names the field or the rule. The lists come from the IAES SDK,
   which takes them from the schema.</p>

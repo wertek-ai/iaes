@@ -14,9 +14,9 @@
  *   means "not set". "" goes to the event as given, and validation judges it;
  *   null means "not given" and the field is omitted (the SDK drops nulls), so
  *   an optional null is left out and a required null is refused. Two
- *   exceptions, both as in every other builder: correlation_id and
- *   source_event_id are read from msg only, and absent or null they start a new
- *   chain; and a Source left blank in the editor is "node_red".
+ *   exceptions, both as in every other builder: correlation_id, absent or null,
+ *   starts a new chain (source_event_id, absent or null, is simply omitted; both
+ *   are read from msg only); and a Source left blank in the editor is "node_red".
  * - A required field nobody gave (data or envelope) is refused here, by name,
  *   instead of being left to the SDK, which would fill some of them in:
  *   MaintenanceCompletion fills a missing status with "completed", which would
@@ -152,7 +152,8 @@ function registerBuilder(RED, spec) {
           asset_name: envelopeField("asset_name", configured(config.assetName)),
           plant: envelopeField("plant", configured(config.plant)),
           area: envelopeField("area", configured(config.area)),
-          // Absent or null: the SDK starts a fresh chain, as for every builder.
+          // A correlation_id absent or null: the SDK starts a fresh chain, as for every builder.
+          // A source_event_id absent or null is omitted.
           source_event_id: envelopeField("source_event_id", undefined),
           correlation_id: envelopeField("correlation_id", undefined),
         }).toJSON();

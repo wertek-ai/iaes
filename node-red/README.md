@@ -104,8 +104,8 @@ A field the message carries is what the message says, and the editor never repla
 event as given and validation judges it; `null` means "not given", so an optional field is left out and a required
 one is refused. The same holds for `asset_id`, `source`, `asset_name`, `plant` and `area` on `msg` (never in
 `payload`). Only a field the message does not carry takes the editor's value, and a blank in the editor means "not
-set", except **Source**, which is then `node_red`. `correlation_id` and `source_event_id` come from `msg` only: absent
-or `null`, a new chain starts. A required field nobody gave is refused by name: a completion without a `status` is
+set", except **Source**, which is then `node_red`. `correlation_id` and `source_event_id` come from `msg` only; a
+`correlation_id` absent or `null` starts a new chain, and a `source_event_id` absent or `null` is omitted. A required field nobody gave is refused by name: a completion without a `status` is
 not sent, never sent as `completed`. In the editor, numbers keep 0 as a value,
 **Failure confirmed** and **Active** have three states, and **Measures** is a comma-separated list.
 
