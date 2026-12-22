@@ -125,7 +125,9 @@ def repeated_addresses(tag_map):
     """The rule the schema states and cannot enforce: a tag or node appears once."""
     seen, repeated = set(), []
     for entry in tag_map["tags"]:
-        key = entry.get("tag") or (entry["node"]["namespace_uri"], entry["node"]["identifier"])
+        node = entry.get("node")
+        key = entry["tag"] if node is None else (
+            node["namespace_uri"], node["identifier"], node.get("identifier_type", "string"))
         if key in seen:
             repeated.append(key)
         seen.add(key)
@@ -143,7 +145,20 @@ class TestTheTagMapShape:
         twin = copy.deepcopy(example["tags"][0])
         twin["asset"]["asset_id"] = "EXAMPLE-OTHER"
         example["tags"].append(twin)
-        assert repeated_addresses(example) == [("urn:example:blower-controller", "Blower01.Vibration.Velocity")]
+        assert repeated_addresses(example) == [("urn:example:blower-controller", "Blower01.Vibration.Velocity", "string")]
+
+    def test_a_string_and_a_numeric_identifier_are_two_nodes(self, example):
+        first, second = example["tags"][0], copy.deepcopy(example["tags"][0])
+        first["node"]["identifier"] = second["node"]["identifier"] = "42"
+        second["node"]["identifier_type"] = "numeric"
+        example["tags"].append(second)
+        assert repeated_addresses(example) == []
+
+    def test_a_string_identifier_left_implicit_is_the_same_node(self, example):
+        twin = copy.deepcopy(example["tags"][0])
+        twin["node"]["identifier_type"] = "string"
+        example["tags"].append(twin)
+        assert len(repeated_addresses(example)) == 1
 
     def test_the_example_declares_the_current_specification(self, example):
         from iaes import SPEC_VERSION
@@ -180,6 +195,7 @@ class TestTheTagMapShape:
         pytest.param(lambda m: m["tags"][0].update(scale={}), id="empty scale"),
         pytest.param(lambda m: m["tags"][0].update(unexpected=1), id="unknown tag field"),
         pytest.param(lambda m: m.update(iaes_spec_version="2.1.1"), id="three-number spec version"),
+        pytest.param(lambda m: m.update(iaes_spec_version="2.01"), id="spec version with a leading zero"),
         pytest.param(lambda m: m.update(tags=[]), id="no tags"),
         pytest.param(lambda m: m["source"].pop("system"), id="source without system"),
     ])
