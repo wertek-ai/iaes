@@ -24,7 +24,7 @@
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
     "iaes_spec_version": {
-      "description": "The specification version whose event types this map produces: the first two numbers only.",
+      "description": "The specification version the events built from this map declare: the first two numbers only. This draft does not check that the version publishes the types the map emits; the schema of the declared version does, when each event is built (asset.state, for instance, is refused by a version that does not publish it).",
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$"
     },
@@ -44,7 +44,7 @@
       }
     },
     "tags": {
-      "description": "One entry per tag. A tag appears once: two entries for one tag or node would make one value two events.",
+      "description": "One entry per tag. A tag or node appears once: two entries for one would make one value two events. JSON Schema cannot compare one field across the items of an array, so this rule is not enforced here: a reader of the map must refuse a map that names a tag or node twice.",
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/tag" }
@@ -125,16 +125,16 @@
         "namespace_uri": { "type": "string", "minLength": 1 },
         "identifier": { "type": "string", "minLength": 1 },
         "identifier_type": {
-          "description": "How the identifier is encoded. Left out, it is a string identifier.",
+          "description": "How the identifier is encoded: the four kinds of node identifier. Left out, it is a string identifier.",
           "type": "string",
-          "minLength": 1,
-          "examples": ["string", "numeric", "guid", "opaque"]
+          "enum": ["string", "numeric", "guid", "opaque"],
+          "default": "string"
         }
       }
     },
 
     "sampling": {
-      "description": "How often a value is read and when it is worth an event. Both optional: left out, the reader's own cadence applies and every value read is an event.",
+      "description": "How often a value is read and, for a measurement, when it is worth an event. Both optional: left out, the reader's own cadence applies and every measurement read is an event. A state tag is read at this interval too, but it never produces an event per read (see state).",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,
@@ -184,7 +184,7 @@
     },
 
     "scale": {
-      "description": "From the raw value to the unit above: value = raw * factor + offset. Left out, the raw value is already in that unit.",
+      "description": "From the raw value to the unit above: value = raw * factor + offset. A factor left out is 1 and an offset left out is 0; scale left out altogether means the raw value is already in that unit.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -195,7 +195,7 @@
     },
 
     "state": {
-      "description": "What the tag's values mean as an asset.state. Keys are the raw values as text (\"0\", \"1\", \"true\"); each maps to the asset.state data fields that value means, with that schema's names. A value the map does not name produces no event. The asset.state schema judges each entry when the event is built, not here; for instance, it requires down_kind on every down.",
+      "description": "What the tag's values mean as an asset.state. Keys are the raw values as text (\"0\", \"1\", \"true\"); each maps to the asset.state data fields that value means, with that schema's names. A value the map does not name produces no event. Events are emitted once per transition, never per read: when the entry for the value read differs from the last one emitted for this tag, as IAES_SPEC.md, asset.state, rule 1, requires; repeated reads of one value produce nothing. The asset.state schema judges each entry when the event is built, not here; for instance, it requires down_kind on every down.",
       "type": "object",
       "required": ["map"],
       "additionalProperties": false,

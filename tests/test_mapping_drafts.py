@@ -86,6 +86,19 @@ class TestMappingStaysADraft:
         # Proves the check above can fail: the same file, one directory over.
         assert normative_by_place("schema/tag-map.draft.schema.json", _manifest_module())
 
+    def test_no_draft_sits_where_releases_are_made(self):
+        # The other half: a draft copied into the normative places would not be
+        # under mapping/, so the checks above would never see it.
+        mod = _manifest_module()
+        released = sorted({n for n in mod.NORMATIVE if n.endswith(".json") and (ROOT / n).exists()}
+                          | {p.relative_to(ROOT).as_posix() for g in mod.NORMATIVE_GLOBS for p in ROOT.glob(g)})
+        assert released, "the normative places hold no JSON: the check below would prove nothing"
+        for rel in released:
+            doc = _load(ROOT / rel)
+            assert "draft" not in Path(rel).name, rel
+            status = doc.get("status") if isinstance(doc.get("status"), dict) else {}
+            assert status.get("state") != "draft" and status.get("normative") is not False, rel
+
     def test_the_tag_map_names_its_gaps(self):
         gaps = " ".join(_load(TAG_MAP_SCHEMA)["status"]["known_gaps"])
         for gap in ("No importer", "No identity binding beyond asset_id", "Only two of the eight"):
@@ -108,13 +121,34 @@ def _errors(validator, instance):
     return list(validator.iter_errors(instance))
 
 
+def repeated_addresses(tag_map):
+    """The rule the schema states and cannot enforce: a tag or node appears once."""
+    seen, repeated = set(), []
+    for entry in tag_map["tags"]:
+        key = entry.get("tag") or (entry["node"]["namespace_uri"], entry["node"]["identifier"])
+        if key in seen:
+            repeated.append(key)
+        seen.add(key)
+    return repeated
+
+
 class TestTheTagMapShape:
     def test_the_example_is_valid(self, tag_map_validator, example):
         assert _errors(tag_map_validator, example) == []
 
     def test_the_example_names_each_tag_once(self, example):
-        keys = [t.get("tag") or (t["node"]["namespace_uri"], t["node"]["identifier"]) for t in example["tags"]]
-        assert len(keys) == len(set(keys))
+        assert repeated_addresses(example) == []
+
+    def test_a_repeated_node_is_found(self, example):
+        twin = copy.deepcopy(example["tags"][0])
+        twin["asset"]["asset_id"] = "EXAMPLE-OTHER"
+        example["tags"].append(twin)
+        assert repeated_addresses(example) == [("urn:example:blower-controller", "Blower01.Vibration.Velocity")]
+
+    def test_the_example_declares_the_current_specification(self, example):
+        from iaes import SPEC_VERSION
+
+        assert example["iaes_spec_version"] == ".".join(SPEC_VERSION.split(".")[:2])
 
     def test_the_example_covers_both_kinds(self, example):
         assert {t["emits"] for t in example["tags"]} == {"asset.measurement", "asset.state"}
@@ -140,6 +174,7 @@ class TestTheTagMapShape:
         pytest.param(lambda m: m["tags"][0].update(sampling={}), id="empty sampling"),
         pytest.param(lambda m: m["tags"][0].update(sampling={"interval_s": 0}), id="zero interval"),
         pytest.param(lambda m: m["tags"][0].update(on_bad_quality="send"), id="send a doubtful value"),
+        pytest.param(lambda m: m["tags"][0]["node"].update(identifier_type="banana"), id="unknown identifier type"),
         pytest.param(lambda m: m["tags"][0]["asset"].pop("asset_id"), id="asset without asset_id"),
         pytest.param(lambda m: m["tags"][0].update(word_order="big"), id="unknown word order"),
         pytest.param(lambda m: m["tags"][0].update(scale={}), id="empty scale"),
@@ -188,13 +223,12 @@ class TestTheExampleBuildsValidEvents:
     def test_each_state_entry(self, example):
         from iaes import AssetState, validate
 
-        entries = [e for t in example["tags"] if t["emits"] == "asset.state"
-                   for e in t["state"]["map"].values()]
-        assert entries
-        tag_asset = next(t["asset"] for t in example["tags"] if t["emits"] == "asset.state")
-        for entry in entries:
+        pairs = [(t["asset"], e) for t in example["tags"] if t["emits"] == "asset.state"
+                 for e in t["state"]["map"].values()]
+        assert pairs
+        for asset, entry in pairs:
             event = AssetState(timestamp=datetime(2026, 12, 22, tzinfo=timezone.utc),
-                               **tag_asset, **entry).to_dict()
+                               **asset, **entry).to_dict()
             validate(event)
 
     def test_a_down_without_down_kind_would_be_refused(self, example):
