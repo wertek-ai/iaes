@@ -1,0 +1,46 @@
+{
+  "$comment": "A FICTIONAL example, written by hand: one blower, three nodes on one OPC UA server. No plant, customer or product is described. tests/test_mapping_drafts.py validates it against tag-map.draft.schema.json and builds, from each entry, an event the published schemas accept. A run bit alone cannot tell a planned stop from a trip, and asset.state requires down_kind on every down: this map calls every stop unplanned, which is the integrator's choice to make, not the standard's.",
+  "iaes_spec_version": "2.1",
+  "source": {
+    "system": "a controller read over OPC UA",
+    "endpoint": "opc.tcp://controller.example:4840",
+    "timeout_s": 5
+  },
+  "tags": [
+    {
+      "node": { "namespace_uri": "urn:example:blower-controller", "identifier": "Blower01.Vibration.Velocity" },
+      "datatype": "i16",
+      "asset": { "asset_id": "EXAMPLE-BLOWER-01", "asset_name": "Blower 1", "plant": "Example plant", "area": "Aeration" },
+      "emits": "asset.measurement",
+      "measurement": {
+        "measurement_type": "vibration_velocity",
+        "unit": "mm/s",
+        "units_qualifier": "rms",
+        "location": "drive end bearing"
+      },
+      "scale": { "factor": 0.01 },
+      "sampling": { "interval_s": 10, "deadband": 0.1 }
+    },
+    {
+      "node": { "namespace_uri": "urn:example:blower-controller", "identifier": "Blower01.Motor.Temperature" },
+      "datatype": "REAL",
+      "asset": { "asset_id": "EXAMPLE-BLOWER-01", "asset_name": "Blower 1", "plant": "Example plant", "area": "Aeration" },
+      "emits": "asset.measurement",
+      "measurement": { "measurement_type": "temperature", "unit": "C", "location": "motor winding" },
+      "sampling": { "interval_s": 60 },
+      "on_bad_quality": "skip"
+    },
+    {
+      "node": { "namespace_uri": "urn:example:blower-controller", "identifier": "Blower01.Running" },
+      "datatype": "bool",
+      "asset": { "asset_id": "EXAMPLE-BLOWER-01", "asset_name": "Blower 1", "plant": "Example plant", "area": "Aeration" },
+      "emits": "asset.state",
+      "state": {
+        "map": {
+          "true": { "state": "up", "up_mode": "running" },
+          "false": { "state": "down", "down_kind": "unplanned" }
+        }
+      }
+    }
+  ]
+}
