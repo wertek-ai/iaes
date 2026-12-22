@@ -176,8 +176,8 @@ class TestTheTagMapShape:
         pytest.param(lambda m: m["tags"][2].pop("state"), id="state tag without state"),
         pytest.param(lambda m: m["tags"][2].update(scale={"factor": 2}), id="state tag with a scale"),
         pytest.param(lambda m: m["tags"][2].update(measurement={"measurement_type": "x", "unit": "y"}), id="state tag with a measurement"),
-        pytest.param(lambda m: m["tags"][2]["state"]["map"]["true"].pop("state"), id="state entry without state"),
-        pytest.param(lambda m: m["tags"][2]["state"]["map"]["true"].update(reason="x"), id="state entry with a per-transition field"),
+        pytest.param(lambda m: m["tags"][2]["state"]["map"]["1"].pop("state"), id="state entry without state"),
+        pytest.param(lambda m: m["tags"][2]["state"]["map"]["1"].update(reason="x"), id="state entry with a per-transition field"),
         pytest.param(lambda m: m["tags"][2]["state"].update(map={}), id="empty state map"),
         pytest.param(lambda m: m["tags"][0].update(emits="asset.health"), id="emits a type it cannot cover"),
         pytest.param(lambda m: m["tags"][0].update(tag="Blower01.Vibration.Velocity"), id="both tag and node"),
@@ -246,6 +246,14 @@ class TestTheExampleBuildsValidEvents:
             event = AssetState(timestamp=datetime(2026, 12, 22, tzinfo=timezone.utc),
                                **asset, **entry).to_dict()
             validate(event)
+
+    def test_the_example_does_not_call_every_stop_unplanned(self, example):
+        # A copied example is a lesson. One that maps every stop to one branch
+        # teaches the integrator to call scheduled stops failures; this one
+        # takes both branches from a signal that knows them.
+        kinds = {e.get("down_kind") for t in example["tags"] if t["emits"] == "asset.state"
+                 for e in t["state"]["map"].values() if e["state"] == "down"}
+        assert kinds == {"planned", "unplanned"}
 
     def test_a_down_without_down_kind_would_be_refused(self, example):
         # The draft copies none of asset.state's rules; this proves the check
