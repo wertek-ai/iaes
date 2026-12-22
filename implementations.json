@@ -41,15 +41,14 @@
       "package": "node-red-contrib-iaes",
       "repo": "this",
       "has": [
-        "build:4",
+        "build:8",
         "validate",
         "route",
         "vocabulary:15"
       ],
       "gaps": [
         "from_object",
-        "schema_uri_for",
-        "build: completion, spare_part_usage, sensor_registration, hierarchy"
+        "schema_uri_for"
       ],
       "claims_profile": null,
       "claim_note": "Out of scope: a flow-runtime package is not a library (rfc/IAES-RFC-006.md §2). Wire-conformant; claiming no profile is not a deficiency."
@@ -58,15 +57,14 @@
       "package": "n8n-nodes-iaes",
       "repo": "this",
       "has": [
-        "build:7",
+        "build:8",
         "validate",
         "vocabulary:15"
       ],
       "gaps": [
         "from_object",
         "route",
-        "schema_uri_for",
-        "build: hierarchy"
+        "schema_uri_for"
       ],
       "claims_profile": null,
       "claim_note": "Out of scope: a flow-runtime package is not a library (rfc/IAES-RFC-006.md §2)."

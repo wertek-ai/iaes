@@ -50,6 +50,12 @@ MAY_NAME_EVERY_TYPE = {
         "users' flows silently. test_published_types_are_one_list.py holds its membership to "
         "schema/; a new published type needs a decision on its output, not a regenerated list."
     ),
+    "n8n-nodes/nodes/IaesEmit/IaesEmit.node.ts": (
+        "The Event Type options bind each type the form builds to its label and to the form fields "
+        "shown for it (displayOptions), which the schema cannot say. Since 2.1.1 it builds all eight. "
+        "test_published_types_are_one_list.py holds the options to schema/, and "
+        "tests/test_surface.py counts them against implementations.json."
+    ),
 }
 
 LITERAL = re.compile(r"""["']([a-z][a-z0-9_.]*)["']""")

@@ -362,13 +362,18 @@ The fixture is [`scenarios/fixture.json`](scenarios/fixture.json). It names whic
 
 ## Node-RED
 
-[`node-red-contrib-iaes`](https://flows.nodered.org/node/node-red-contrib-iaes) provides 7 nodes for visual IAES workflows:
+[`node-red-contrib-iaes`](https://flows.nodered.org/node/node-red-contrib-iaes) provides 12 nodes for visual IAES workflows, one builder for each of the eight published types:
 
 | Node | Purpose |
 |------|---------|
 | **iaes-measurement** | Create `asset.measurement` events from sensor inputs |
 | **iaes-health** | Create `asset.health` events from AI models or expert rules |
 | **iaes-work-order** | Create `maintenance.work_order_intent` events |
+| **iaes-state** | Create `asset.state` events (2.1): the asset went up or down |
+| **iaes-completion** | Create `maintenance.completion` events (2.1.1) |
+| **iaes-hierarchy** | Create `asset.hierarchy` events (2.1.1) |
+| **iaes-sensor-registration** | Create `sensor.registration` events (2.1.1) |
+| **iaes-spare-part** | Create `maintenance.spare_part_usage` events (2.1.1) |
 | **iaes-validate** | Validate any IAES envelope against JSON Schema |
 | **iaes-sparkplug** | Bridge Sparkplug B payloads to/from IAES format |
 | **iaes-publish** | Publish IAES events to any compliant HTTP endpoint |
@@ -406,7 +411,7 @@ npm install node-red-contrib-iaes
 | Odoo | maintenance.request |
 | MaintainX | User Variables |
 | Fracttal | Custom fields + OT |
-| Node-RED | [`node-red-contrib-iaes`](https://flows.nodered.org/node/node-red-contrib-iaes) — 7 nodes |
+| Node-RED | [`node-red-contrib-iaes`](https://flows.nodered.org/node/node-red-contrib-iaes) — 12 nodes |
 | MQTT / Kafka | JSON payload on any topic |
 
 ## How to Cite IAES

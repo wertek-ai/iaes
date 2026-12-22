@@ -1,0 +1,131 @@
+<script type="text/javascript">
+  RED.nodes.registerType("iaes-sensor-registration", {
+    category: "IAES",
+    color: "#0e7490",
+    defaults: {
+      name: { value: "" },
+      assetId: { value: "", required: true },
+      source: { value: "node_red" },
+      sensorId: { value: "" },
+      registrationStatus: { value: "" },
+      sensorModel: { value: "" },
+      deviceSerial: { value: "" },
+      firmwareVersion: { value: "" },
+      measurementCapabilities: { value: "" },
+      calibrationDate: { value: "" },
+      communicationProtocol: { value: "" },
+      assetName: { value: "" },
+      plant: { value: "" },
+      area: { value: "" },
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "iaes.svg",
+    label: function () {
+      return this.name || "iaes sensor registration";
+    },
+    paletteLabel: "iaes sensor registration",
+    oneditprepare: function () {
+      // The lists come from the SDK through the runtime (_builder.js), which
+      // takes them from the schema. None is written here.
+      const node = this;
+      function fillSelect(id, values, current) {
+        const select = $(id).empty();
+        select.append($("<option></option>").val("").text("(from the message)"));
+        values.forEach(function (v) { select.append($("<option></option>").val(v).text(v)); });
+        select.val(current || "");
+      }
+      $.getJSON("iaes-sensor-registration/vocabulary", function (vocabulary) {
+        fillSelect("#node-input-registrationStatus", vocabulary.registration_status, node.registrationStatus);
+      });
+    },
+  });
+</script>
+
+<script type="text/html" data-template-name="iaes-sensor-registration">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetId"><i class="fa fa-cog"></i> Asset ID</label>
+    <input type="text" id="node-input-assetId" placeholder="PUMP-001" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-source"><i class="fa fa-sign-out"></i> Source</label>
+    <input type="text" id="node-input-source" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-sensorId"><i class="fa fa-microchip"></i> Sensor ID</label>
+    <input type="text" id="node-input-sensorId" placeholder="S-01" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-registrationStatus"><i class="fa fa-check"></i> Status</label>
+    <select id="node-input-registrationStatus"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-sensorModel"><i class="fa fa-cube"></i> Sensor model</label>
+    <input type="text" id="node-input-sensorModel" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-deviceSerial"><i class="fa fa-barcode"></i> Serial</label>
+    <input type="text" id="node-input-deviceSerial" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-firmwareVersion"><i class="fa fa-code"></i> Firmware</label>
+    <input type="text" id="node-input-firmwareVersion" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-measurementCapabilities"><i class="fa fa-list"></i> Measures</label>
+    <input type="text" id="node-input-measurementCapabilities" placeholder="(optional, comma-separated)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-calibrationDate"><i class="fa fa-calendar"></i> Calibrated on</label>
+    <input type="text" id="node-input-calibrationDate" placeholder="(optional, YYYY-MM-DD)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-communicationProtocol"><i class="fa fa-plug"></i> Protocol</label>
+    <input type="text" id="node-input-communicationProtocol" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetName"><i class="fa fa-font"></i> Asset name</label>
+    <input type="text" id="node-input-assetName" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-plant"><i class="fa fa-industry"></i> Plant</label>
+    <input type="text" id="node-input-plant" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-area"><i class="fa fa-map"></i> Area</label>
+    <input type="text" id="node-input-area" placeholder="(optional)" />
+  </div>
+</script>
+
+<script type="text/html" data-help-name="iaes-sensor-registration">
+  <p>Creates an IAES <code>sensor.registration</code> event. Declares a step in a sensor's life: discovered, registered, calibrated or decommissioned.</p>
+  <h3>Input</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Any of the <code>data</code> fields of <code>sensor.registration</code>: <code>sensor_id</code>, <code>registration_status</code>, <code>sensor_model</code>, <code>device_serial</code>, <code>firmware_version</code>, <code>measurement_capabilities</code>, <code>calibration_date</code>, <code>communication_protocol</code>. Each can also come as a property of
+    <code>msg</code>.</dd>
+    <dt class="optional">timestamp <span class="property-type">string | number | Date</span></dt>
+    <dd>When it happened: an RFC 3339 string, a <code>Date</code>, or milliseconds since the epoch. Left out, the time
+    of sending.</dd>
+    <dt class="optional">asset_id <span class="property-type">string</span></dt>
+    <dd>Overrides the configured asset ID.</dd>
+    <dt class="optional">correlation_id <span class="property-type">string</span></dt>
+    <dd>Joins a chain of events.</dd>
+  </dl>
+  <h3>Output</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>The IAES envelope, validated.</dd>
+  </dl>
+  <h3>Details</h3>
+  <p>The message wins over the editor. A field the message carries goes to the event as given, even
+  <code>null</code> or empty: the editor never fills in what the message said. Only a field the message does not
+  carry takes the editor's value, and a blank in the editor means "not set".</p>
+  <p>The event is checked against the published schema before it leaves. A required field nobody gave, or an event
+  that breaks a rule, is not sent, and the error names the field or the rule. The lists come from the IAES SDK,
+  which takes them from the schema.</p>
+</script>

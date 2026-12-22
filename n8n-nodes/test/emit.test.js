@@ -78,6 +78,7 @@ const SCHEMAS = path.join(path.dirname(require.resolve('@iaes/sdk/package.json')
 const REQUIRED = {
   'asset.measurement': { Model: sdk.AssetMeasurement, fields: { measurement_type: ['measurementType', 'vibration_velocity'], value: ['value', 4.2], unit: ['unit', 'mm/s'] } },
   'asset.health': { Model: sdk.AssetHealth, fields: { health_index: ['healthIndex', 0.58], severity: ['severity', 'high'] } },
+  'asset.hierarchy': { Model: sdk.AssetHierarchy, fields: { hierarchy_level: ['hierarchyLevel', 'equipment'], relationship_type: ['relationshipType', 'child_of'] } },
   'maintenance.work_order_intent': { Model: sdk.WorkOrderIntent, fields: { title: ['woTitle', 'Inspect'], priority: ['woPriority', 'high'] } },
   'maintenance.completion': { Model: sdk.MaintenanceCompletion, fields: { work_order_id: ['workOrderId', 'WO-1'], status: ['completionStatus', 'completed'] } },
   'sensor.registration': { Model: sdk.SensorRegistration, fields: { sensor_id: ['regSensorId', 'S-1'], registration_status: ['registrationStatus', 'registered'] } },
@@ -114,6 +115,44 @@ test('failure_confirmed is three-state, and an explicit "false" is still an asse
   assert.equal((await emit({ ...base, failureConfirmed: 'true' })).data.failure_confirmed, true);
   // Workflows saved before 2.0.2 carry a boolean. It was an explicit choice.
   assert.equal((await emit({ ...base, failureConfirmed: false })).data.failure_confirmed, false);
+});
+
+// asset.hierarchy (2.1.1): the eighth published type. Built with the SDK; the
+// two lists come from the schema through CATALOGS, and every optional field the
+// form leaves empty is omitted rather than sent as "".
+const hierarchy = { eventType: 'asset.hierarchy', assetId: 'PUMP-001', source: 'test', outputMode: 'envelope', hierarchyLevel: 'equipment', relationshipType: 'child_of' };
+
+test('asset.hierarchy: a full event is valid and carries what the form said', async () => {
+  const event = await emit({
+    ...hierarchy, parentAssetId: 'LINE-1', assetType: 'centrifugal_pump', manufacturer: 'Acme',
+    assetModel: 'P-200', serialNumber: 'SN-9', location: 'Bay 3', isActive: 'true',
+  });
+  sdk.validate(event);
+  assert.equal(event.event_type, 'asset.hierarchy');
+  assert.deepEqual(event.data, {
+    hierarchy_level: 'equipment', relationship_type: 'child_of', parent_asset_id: 'LINE-1',
+    asset_type: 'centrifugal_pump', serial_number: 'SN-9', manufacturer: 'Acme', model: 'P-200',
+    location: 'Bay 3', is_active: true,
+  });
+});
+
+test('asset.hierarchy: empty optional fields are omitted, not sent as ""', async () => {
+  const event = await emit({ ...hierarchy, parentAssetId: '', assetType: '', manufacturer: '', assetModel: '', serialNumber: '', location: '' });
+  sdk.validate(event);
+  assert.deepEqual(event.data, { hierarchy_level: 'equipment', relationship_type: 'child_of' });
+});
+
+test('asset.hierarchy: is_active is three-state, and an explicit "false" is still an assertion', async () => {
+  assert.ok(!('is_active' in (await emit(hierarchy)).data), 'unspecified must be omitted');
+  assert.equal((await emit({ ...hierarchy, isActive: 'false' })).data.is_active, false);
+  assert.equal((await emit({ ...hierarchy, isActive: 'true' })).data.is_active, true);
+});
+
+test('asset.hierarchy: the two lists are those of the schema, from the SDK', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'asset-hierarchy.schema.json'), 'utf-8')).properties.data.properties;
+  const props = new Map(new IaesEmit().description.properties.map((p) => [p.name, p]));
+  assert.deepEqual(props.get('hierarchyLevel').options.map((o) => o.value), schema.hierarchy_level.enum);
+  assert.deepEqual(props.get('relationshipType').options.map((o) => o.value), schema.relationship_type.enum);
 });
 
 // ---------------------------------------------------------------------------

@@ -193,6 +193,93 @@ class TestTheCanonicalUriMatchesTheMajor(unittest.TestCase):
             "rfc/IAES-RFC-008.md forbids." % (major, "\n  ".join(offenders))))
 
 
+#: The four packages GOVERNANCE.md §3.1 versions in lockstep, and the file that
+#: carries each one's version.
+FAMILY = {
+    "@iaes/sdk": "npm/package.json",
+    "node-red-contrib-iaes": "node-red/package.json",
+    "n8n-nodes-iaes": "n8n-nodes/package.json",
+    "iaes": "pyproject.toml",
+}
+
+
+def package_versions(root=ROOT):
+    """The version each of the four packages declares, read from its own file.
+
+    pyproject.toml is read by its `[project]` table's `version` line rather than
+    with tomllib, which Python 3.9 and 3.10 lack and this package supports.
+    """
+    out = {}
+    for name, rel in FAMILY.items():
+        path = root / rel
+        if rel.endswith(".toml"):
+            table = re.search(r"^\[project\]\s*$(.*?)(?=^\[|\Z)", path.read_text(encoding="utf-8"), re.M | re.S)
+            assert table, f"{rel} has no [project] table"
+            m = re.search(r'^version\s*=\s*"([^"]+)"\s*$', table.group(1), re.M)
+            assert m, f"{rel} [project] has no version"
+            out[name] = m.group(1)
+        else:
+            out[name] = json.loads(path.read_text(encoding="utf-8"))["version"]
+    return out
+
+
+def lockstep_problems(versions, spec):
+    """What breaks GOVERNANCE.md §3.1 in a set of package versions.
+
+    The rule, as §3.1 writes it: the four move together, even when only one
+    changed; the first two numbers are the specification they implement; the
+    third counts releases of the packages and moves without the specification
+    moving. So adding a node for a type the specification already publishes is
+    2.1.0 -> 2.1.1, never 2.2.0: a 2.2 would claim an IAES 2.2 that does not
+    exist. Build metadata after a `+` cannot carry the count (§3.1, last
+    paragraph), so a version is exactly three numbers.
+    """
+    problems = []
+    for name, version in sorted(versions.items()):
+        if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+            problems.append(f"{name} {version} is not MAJOR.MINOR.PATCH")
+        elif ".".join(version.split(".")[:2]) != spec:
+            problems.append(f"{name} {version} claims IAES {'.'.join(version.split('.')[:2])}; "
+                            f"the specification is {spec}")
+    if len(set(versions.values())) > 1:
+        problems.append("the four are not in lockstep: " +
+                        ", ".join(f"{n} {v}" for n, v in sorted(versions.items())))
+    return problems
+
+
+class TestTheFourPackagesMoveTogether(unittest.TestCase):
+    """GOVERNANCE.md §3.1 was checked for one package of four.
+
+    npm/test/version.test.js held @iaes/sdk's first two numbers to SPEC_VERSION,
+    and the Python User-Agent was held to npm's version. Nothing read the
+    Node-RED or n8n version, and nothing said that the four agree, which is the
+    half of the rule a release that changes only the nodes (2.1.1) can break.
+    """
+
+    def test_the_four_declare_one_version_that_carries_the_specification(self):
+        versions = package_versions()
+        self.assertEqual(set(versions), set(FAMILY), "a package of the family was not read")
+        self.assertEqual(lockstep_problems(versions, spec_version()), [])
+
+    def test_one_package_moved_alone_fails(self):
+        self.assertTrue(any("lockstep" in p for p in lockstep_problems(
+            {"@iaes/sdk": "2.1.0", "node-red-contrib-iaes": "2.1.1",
+             "n8n-nodes-iaes": "2.1.1", "iaes": "2.1.0"}, "2.1")))
+
+    def test_a_minor_for_a_package_change_fails(self):
+        # The four agree, and still claim a specification that does not exist.
+        problems = lockstep_problems({n: "2.2.0" for n in FAMILY}, "2.1")
+        self.assertEqual(len(problems), 4, problems)
+        self.assertTrue(all("claims IAES 2.2" in p for p in problems), problems)
+
+    def test_build_metadata_and_short_versions_fail(self):
+        self.assertTrue(lockstep_problems({n: "2.1.0+1" for n in FAMILY}, "2.1"))
+        self.assertTrue(lockstep_problems({n: "2.1" for n in FAMILY}, "2.1"))
+
+    def test_a_platform_release_passes(self):
+        self.assertEqual(lockstep_problems({n: "2.1.7" for n in FAMILY}, "2.1"), [])
+
+
 class TestEveryVersionSurfaceAgrees(unittest.TestCase):
     """The version rule was enforced where it was measured and stale where it
     was not.
