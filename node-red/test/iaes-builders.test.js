@@ -194,10 +194,32 @@ describe("the message as given wins over the editor", () => {
   }
 
   it("an empty asset_id on msg is never replaced by the editor's: it goes as given, and validation judges it", () => {
-    const { outputs } = sendInput(createNode("iaes-spare-part", { assetId: "CONFIGURED" }),
+    const { outputs, errors } = sendInput(createNode("iaes-spare-part", { assetId: "CONFIGURED" }),
       { payload: MINIMAL["iaes-spare-part"], asset_id: "" });
-    // The schema decides whether "" is an asset_id; the node keeps no rule of its own.
-    for (const out of outputs) assert.equal(out.payload.asset.asset_id, "");
+    // The schema decides whether "" is an asset_id; the node keeps no rule of its own. Either way, never the editor's.
+    assert.equal(outputs.length + errors.length, 1, "one outcome: sent, or refused");
+    if (outputs.length) assert.equal(outputs[0].payload.asset.asset_id, "");
+    else assert.match(errors[0].message, /invalid/);
+  });
+
+  it("asset_id in the payload is not read: the error says where it can come from", () => {
+    const { outputs, errors } = sendInput(createNode("iaes-spare-part", { assetId: "" }),
+      { payload: { ...MINIMAL["iaes-spare-part"], asset_id: "A-1" } });
+    assert.equal(outputs.length, 0);
+    assert.match(errors[0].message, /asset_id on msg or in the editor \(not in msg\.payload\)/);
+  });
+
+  it("a missing data field is told it can come in msg.payload", () => {
+    const { errors } = sendInput(createNode("iaes-spare-part", {}), { payload: { work_order_id: "WO-1", spare_part_id: "P-1" } });
+    assert.match(errors[0].message, /quantity_used in msg\.payload, on msg or in the editor/);
+  });
+
+  it("correlation_id null on msg starts a new chain, as in every builder", () => {
+    const { outputs, errors } = sendInput(createNode("iaes-hierarchy", {}),
+      { payload: MINIMAL["iaes-hierarchy"], correlation_id: null, source_event_id: null });
+    assert.deepEqual(errors, []);
+    assert.match(outputs[0].payload.correlation_id, /^[0-9a-f-]{36}$/);
+    assert.ok(!("source_event_id" in outputs[0].payload));
   });
 
   it("source left blank in the editor and absent from the message is node_red", () => {

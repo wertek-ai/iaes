@@ -13,7 +13,10 @@
  *   message does not carry takes the editor's value, and a blank in the editor
  *   means "not set". "" goes to the event as given, and validation judges it;
  *   null means "not given" and the field is omitted (the SDK drops nulls), so
- *   an optional null is left out and a required null is refused.
+ *   an optional null is left out and a required null is refused. Two
+ *   exceptions, both as in every other builder: correlation_id and
+ *   source_event_id are read from msg only, and absent or null they start a new
+ *   chain; and a Source left blank in the editor is "node_red".
  * - A required field nobody gave (data or envelope) is refused here, by name,
  *   instead of being left to the SDK, which would fill some of them in:
  *   MaintenanceCompletion fills a missing status with "completed", which would
@@ -119,11 +122,16 @@ function registerBuilder(RED, spec) {
       }
 
       const absent = (v) => v === undefined || v === null;
-      const missing = required.filter((f) => absent(data[f]))
-        .concat(absent(assetId) ? ["asset_id"] : [], absent(source) ? ["source"] : []);
-      if (missing.length) {
-        refuse(`${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} required. ` +
-          "Give each in msg.payload, on msg, or in the editor.", "missing " + missing.join(", "));
+      const missingData = required.filter((f) => absent(data[f]));
+      const missingEnvelope = [["asset_id", assetId], ["source", source]].filter(([, v]) => absent(v)).map(([f]) => f);
+      if (missingData.length || missingEnvelope.length) {
+        // Each says where it can come from: an envelope field is not read from the payload.
+        const where = [];
+        if (missingData.length) where.push(`${missingData.join(", ")} in msg.payload, on msg or in the editor`);
+        if (missingEnvelope.length) where.push(`${missingEnvelope.join(", ")} on msg or in the editor (not in msg.payload)`);
+        const missing = missingData.concat(missingEnvelope);
+        refuse(`${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} required: give ${where.join("; ")}.`,
+          "missing " + missing.join(", "));
         return;
       }
 

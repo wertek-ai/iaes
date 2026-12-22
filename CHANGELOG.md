@@ -33,8 +33,9 @@ packages change.
   (`maintenance.spare_part_usage`). They follow the rules of **iaes state**:
   built with the SDK and validated with the SDK before they leave; the editor
   never replaces a field the message carries, `data` or envelope (an empty
-  value goes as given and validation judges it; `null` means "not given"), and
-  only a field the message does not carry takes the editor's value; a required
+  value goes as given and validation judges it; `null` means "not given";
+  `correlation_id` and `source_event_id`, absent or `null`, start a new chain),
+  and only a field the message does not carry takes the editor's value; a required
   field nobody gave is refused by name, never filled in (the SDK would fill a
   completion's missing `status` with `completed`); the editor's lists come from
   the SDK, which takes them from the schema. What they share is in
