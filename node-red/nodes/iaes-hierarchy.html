@@ -1,0 +1,146 @@
+<script type="text/javascript">
+  RED.nodes.registerType("iaes-hierarchy", {
+    category: "IAES",
+    color: "#0e7490",
+    defaults: {
+      name: { value: "" },
+      assetId: { value: "", required: true },
+      source: { value: "node_red" },
+      hierarchyLevel: { value: "" },
+      relationshipType: { value: "" },
+      parentAssetId: { value: "" },
+      assetType: { value: "" },
+      manufacturer: { value: "" },
+      assetModel: { value: "" },
+      serialNumber: { value: "" },
+      location: { value: "" },
+      isActive: { value: "" },
+      assetName: { value: "" },
+      plant: { value: "" },
+      area: { value: "" },
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "iaes.svg",
+    label: function () {
+      return this.name || "iaes hierarchy";
+    },
+    paletteLabel: "iaes hierarchy",
+    oneditprepare: function () {
+      // The lists come from the SDK through the runtime (_builder.js), which
+      // takes them from the schema. None is written here.
+      const node = this;
+      function fillSelect(id, values, current) {
+        const select = $(id).empty();
+        select.append($("<option></option>").val("").text("(from the message)"));
+        values.forEach(function (v) { select.append($("<option></option>").val(v).text(v)); });
+        select.val(current || "");
+      }
+      $.getJSON("iaes-hierarchy/vocabulary", function (vocabulary) {
+        fillSelect("#node-input-hierarchyLevel", vocabulary.hierarchy_level, node.hierarchyLevel);
+        fillSelect("#node-input-relationshipType", vocabulary.relationship_type, node.relationshipType);
+      });
+    },
+  });
+</script>
+
+<script type="text/html" data-template-name="iaes-hierarchy">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetId"><i class="fa fa-cog"></i> Asset ID</label>
+    <input type="text" id="node-input-assetId" placeholder="PUMP-001" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-source"><i class="fa fa-sign-out"></i> Source</label>
+    <input type="text" id="node-input-source" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-hierarchyLevel"><i class="fa fa-sitemap"></i> Level</label>
+    <select id="node-input-hierarchyLevel"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-relationshipType"><i class="fa fa-link"></i> Relationship</label>
+    <select id="node-input-relationshipType"></select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-parentAssetId"><i class="fa fa-cog"></i> Related asset</label>
+    <input type="text" id="node-input-parentAssetId" placeholder="LINE-1" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetType"><i class="fa fa-tag"></i> Asset type</label>
+    <input type="text" id="node-input-assetType" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-manufacturer"><i class="fa fa-industry"></i> Manufacturer</label>
+    <input type="text" id="node-input-manufacturer" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetModel"><i class="fa fa-cube"></i> Model</label>
+    <input type="text" id="node-input-assetModel" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-serialNumber"><i class="fa fa-barcode"></i> Serial number</label>
+    <input type="text" id="node-input-serialNumber" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-location"><i class="fa fa-map-marker"></i> Location</label>
+    <input type="text" id="node-input-location" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-isActive"><i class="fa fa-power-off"></i> Active</label>
+    <select id="node-input-isActive">
+      <option value="">(not set)</option>
+      <option value="true">Yes</option>
+      <option value="false">No</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-assetName"><i class="fa fa-font"></i> Asset name</label>
+    <input type="text" id="node-input-assetName" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-plant"><i class="fa fa-industry"></i> Plant</label>
+    <input type="text" id="node-input-plant" placeholder="(optional)" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-area"><i class="fa fa-map"></i> Area</label>
+    <input type="text" id="node-input-area" placeholder="(optional)" />
+  </div>
+</script>
+
+<script type="text/html" data-help-name="iaes-hierarchy">
+  <p>Creates an IAES <code>asset.hierarchy</code> event. Declares where an asset sits (organization, plant, area or equipment) and how it relates to another asset.</p>
+  <h3>Input</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Any of the <code>data</code> fields of <code>asset.hierarchy</code>: <code>hierarchy_level</code>, <code>relationship_type</code>, <code>parent_asset_id</code>, <code>asset_type</code>, <code>serial_number</code>, <code>manufacturer</code>, <code>model</code>, <code>location</code>, <code>is_active</code>. Each can also come as a property of
+    <code>msg</code>.</dd>
+    <dt class="optional">timestamp <span class="property-type">string | number | Date</span></dt>
+    <dd>When it happened: an RFC 3339 string, a <code>Date</code>, or milliseconds since the epoch. Left out, the time
+    of sending.</dd>
+    <dt class="optional">asset_id <span class="property-type">string</span></dt>
+    <dd>Overrides the configured asset ID.</dd>
+    <dt class="optional">correlation_id <span class="property-type">string</span></dt>
+    <dd>Joins a chain of events.</dd>
+  </dl>
+  <h3>Output</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>The IAES envelope, validated.</dd>
+  </dl>
+  <h3>Details</h3>
+  <p>The message wins over the editor. A field the message carries is what the message says, and the editor never
+  replaces it: an empty value goes to the event as given, and validation judges it; <code>null</code> means "not
+  given", so an optional field is left out and a required one is refused. This holds for <code>asset_id</code>,
+  <code>source</code>, <code>asset_name</code>, <code>plant</code> and <code>area</code> on <code>msg</code> too
+  (never in <code>payload</code>). Only a field the message does not carry takes the editor's value, and a blank in
+  the editor means "not set", except Source, which is then <code>node_red</code>. <code>correlation_id</code> and
+  <code>source_event_id</code> come from <code>msg</code> only; a <code>correlation_id</code> absent or
+  <code>null</code> starts a new chain, and a <code>source_event_id</code> absent or <code>null</code> is omitted.</p>
+  <p>The event is checked against the published schema before it leaves. A required field nobody gave, or an event
+  that breaks a rule, is not sent, and the error names the field or the rule. The lists come from the IAES SDK,
+  which takes them from the schema.</p>
+</script>

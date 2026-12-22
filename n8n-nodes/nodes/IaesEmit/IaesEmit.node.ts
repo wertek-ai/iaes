@@ -13,6 +13,7 @@ import {
 	AssetHealth,
 	WorkOrderIntent,
 	MaintenanceCompletion,
+	AssetHierarchy,
 	SensorRegistration,
 	SparePartUsage,
 	AssetState,
@@ -59,11 +60,12 @@ function catalogOptions(
 }
 
 /**
- * The tri-state Failure Confirmed parameter, plus the boolean that workflows
- * saved before 2.0.2 still carry: those were explicit choices, so they keep
- * their meaning. Anything unspecified omits the field.
+ * A tri-state parameter (Failure Confirmed, Is Active), plus the boolean that
+ * workflows saved before 2.0.2 still carry for Failure Confirmed: those were
+ * explicit choices, so they keep their meaning. Anything unspecified omits the
+ * field.
  */
-function failureConfirmed(raw: unknown): boolean | undefined {
+function optionalBoolean(raw: unknown): boolean | undefined {
 	if (typeof raw === 'boolean') return raw;
 	if (raw === 'true') return true;
 	if (raw === 'false') return false;
@@ -110,6 +112,7 @@ export class IaesEmit implements INodeType {
 				noDataExpression: true,
 				options: [
 					{ name: 'Asset Health', value: 'asset.health' },
+					{ name: 'Asset Hierarchy', value: 'asset.hierarchy' },
 					{ name: 'Asset Measurement', value: 'asset.measurement' },
 					{ name: 'Asset State (Up / Down)', value: 'asset.state' },
 					{ name: 'Work Order Intent', value: 'maintenance.work_order_intent' },
@@ -364,6 +367,86 @@ export class IaesEmit implements INodeType {
 				displayOptions: { show: { eventType: ['maintenance.completion'] } },
 			},
 
+			// ── asset.hierarchy fields ──
+			{
+				displayName: 'Hierarchy Level',
+				name: 'hierarchyLevel',
+				type: 'options',
+				options: catalogOptions('asset.hierarchy', 'hierarchy_level'),
+				default: 'equipment',
+				description: 'The level of this asset (Asset ID) in the hierarchy',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Relationship Type',
+				name: 'relationshipType',
+				type: 'options',
+				options: catalogOptions('asset.hierarchy', 'relationship_type'),
+				default: 'child_of',
+				description: 'How this asset relates to Parent Asset ID',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Parent Asset ID',
+				name: 'parentAssetId',
+				type: 'string',
+				default: '',
+				placeholder: 'LINE-1',
+				description: 'The related asset. Left empty, the field is omitted.',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Asset Type',
+				name: 'assetType',
+				type: 'string',
+				default: '',
+				placeholder: 'centrifugal_pump',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Manufacturer',
+				name: 'manufacturer',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Model',
+				name: 'assetModel',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Serial Number',
+				name: 'serialNumber',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Location',
+				name: 'location',
+				type: 'string',
+				default: '',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+			{
+				displayName: 'Is Active',
+				name: 'isActive',
+				type: 'options',
+				// Three states, not a boolean: "inactive" is an assertion about the
+				// asset, and a form must be able to say nothing.
+				options: [
+					{ name: '(Not specified)', value: '' },
+					{ name: 'Yes, the asset is active', value: 'true' },
+					{ name: 'No, it is not', value: 'false' },
+				],
+				default: '',
+				description: 'Whether the asset is in service. Left unspecified, the field is omitted.',
+				displayOptions: { show: { eventType: ['asset.hierarchy'] } },
+			},
+
 			// ── sensor.registration fields ──
 			{
 				displayName: 'Sensor ID',
@@ -567,7 +650,23 @@ export class IaesEmit implements INodeType {
 						work_order_id: this.getNodeParameter('workOrderId', i) as string,
 						status: this.getNodeParameter('completionStatus', i) as string,
 						actual_duration_seconds: optionalNumber(this.getNodeParameter('durationSeconds', i)),
-						failure_confirmed: failureConfirmed(this.getNodeParameter('failureConfirmed', i)),
+						failure_confirmed: optionalBoolean(this.getNodeParameter('failureConfirmed', i)),
+					});
+					envelope = event.toJSON() as unknown as IDataObject;
+					break;
+				}
+				case 'asset.hierarchy': {
+					const event = new AssetHierarchy({
+						...base,
+						hierarchy_level: this.getNodeParameter('hierarchyLevel', i) as string,
+						relationship_type: this.getNodeParameter('relationshipType', i) as string,
+						parent_asset_id: (this.getNodeParameter('parentAssetId', i) as string) || undefined,
+						asset_type: (this.getNodeParameter('assetType', i) as string) || undefined,
+						manufacturer: (this.getNodeParameter('manufacturer', i) as string) || undefined,
+						model: (this.getNodeParameter('assetModel', i) as string) || undefined,
+						serial_number: (this.getNodeParameter('serialNumber', i) as string) || undefined,
+						location: (this.getNodeParameter('location', i) as string) || undefined,
+						is_active: optionalBoolean(this.getNodeParameter('isActive', i)),
 					});
 					envelope = event.toJSON() as unknown as IDataObject;
 					break;

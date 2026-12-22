@@ -2,6 +2,14 @@
 
 All four IAES packages are versioned together (`GOVERNANCE.md` §3.1).
 
+**The package number follows the specification.** The first two numbers are the
+specification a package implements; the third counts releases of the packages
+and moves without the specification moving. A change to the packages alone,
+even an addition, is the third number: the Node-RED and n8n builders of 2.1.1
+are not 2.2, because a 2.2 would claim an IAES 2.2 that does not exist. And all
+four move together, even when only one changed. `tests/test_spec_coherence.py`
+checks both halves.
+
 - `node-red-contrib-iaes` (npm) — the Node-RED palette
 - `n8n-nodes-iaes` (npm) — the n8n nodes
 - `@iaes/sdk` (npm) — TypeScript SDK
@@ -10,6 +18,46 @@ All four IAES packages are versioned together (`GOVERNANCE.md` §3.1).
 The normative history of the specification is the version history in `IAES_SPEC.md`; this file records the packages.
 
 ---
+
+## 2.1.1 — not yet published, implementing IAES 2.1
+
+A platform release (`GOVERNANCE.md` §3.1): the specification does not change,
+and the four packages move to **2.1.1** together, although only the two node
+packages change.
+
+### Node-RED and n8n build all eight published types
+
+- **Node-RED:** four builder nodes, **iaes completion**
+  (`maintenance.completion`), **iaes hierarchy** (`asset.hierarchy`), **iaes
+  sensor registration** (`sensor.registration`) and **iaes spare part**
+  (`maintenance.spare_part_usage`). They follow the rules of **iaes state**:
+  built with the SDK and validated with the SDK before they leave; the editor
+  never replaces a field the message carries, `data` or envelope (an empty
+  value goes as given and validation judges it; `null` means "not given";
+  a `correlation_id` absent or `null` starts a new chain),
+  and only a field the message does not carry takes the editor's value; a required
+  field nobody gave is refused by name, never filled in (the SDK would fill a
+  completion's missing `status` with `completed`); the editor's lists come from
+  the SDK, which takes them from the schema. What they share is in
+  `node-red/nodes/_builder.js`. The four nodes of 2.1.0 and earlier
+  (measurement, health, work order, state) do not change.
+- **n8n:** **IAES Emit** builds `asset.hierarchy`, with its two lists from the
+  schema, its optional fields omitted when left empty, and **Is Active** in
+  three states, like **Failure Confirmed**.
+- `implementations.json`: Node-RED `build:8` and n8n `build:8`; their `build`
+  gaps are closed.
+
+### The version rule is checked for the four
+
+`tests/test_spec_coherence.py` checks that the four packages declare one version
+and that its first two numbers are the specification's. Until now only
+`@iaes/sdk` was checked (`npm/test/version.test.js`), and nothing read the
+Node-RED or n8n version.
+
+### Unchanged
+
+`@iaes/sdk` and `iaes` change only their version and the version their
+User-Agent reports. The nodes still depend on `@iaes/sdk` `^2.1.0`.
 
 ## 2.1.0 — 2026-12-21, implementing IAES 2.1 (specification cut 2026-10-07)
 

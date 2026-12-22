@@ -103,9 +103,10 @@ def test_the_node_red_tables_list_exactly_the_published_types():
 
 
 def test_the_n8n_emit_node_offers_only_published_types():
-    # A subset on purpose: the Emit node does not build every type, and that gap
-    # is declared in implementations.json. What it must never offer is a type
-    # that is not published.
+    # A subset on purpose. Since 2.1.1 the Emit node builds all eight, but a type
+    # published later may reach it in a later release, with the gap declared in
+    # implementations.json meanwhile. What it must never offer is a type that is
+    # not published.
     src = read("n8n-nodes/nodes/IaesEmit/IaesEmit.node.ts")
     options = block_after(src, r"name: 'eventType'")
     got = set(re.findall(r"value: '([a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*)'", options))

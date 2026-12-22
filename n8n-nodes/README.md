@@ -27,10 +27,11 @@ Specification, JSON Schemas and governance: **[iaes.dev](https://iaes.dev)**.
 
 ### IAES Emit
 
-Create IAES 2.1 events with a visual form. Seven of the eight published types; `asset.hierarchy` is not built
-by this node yet (`implementations.json`):
+Create IAES 2.1 events with a visual form, for all eight published types:
 
 - **Asset Health** — AI diagnosis, severity, condition trend, ISO 13374 status
+- **Asset Hierarchy** — where an asset sits (organization, plant, area, equipment) and how it relates to another asset
+  (2.1.1). **Is Active** has three states: left unspecified, the field is omitted
 - **Asset Measurement** — sensor readings (vibration, temperature, current, etc.)
 - **Asset State (Up / Down)** — the asset went up or down (IAES 2.1). **Timestamp is required** and is the instant of
   the transition, usually an expression over the incoming item (`{{ $json.changed_at }}`); the node never uses the
