@@ -279,6 +279,30 @@ class TestTheFourPackagesMoveTogether(unittest.TestCase):
     def test_a_platform_release_passes(self):
         self.assertEqual(lockstep_problems({n: "2.1.7" for n in FAMILY}, "2.1"), [])
 
+    def test_the_pyproject_reader_agrees_with_tomllib(self):
+        try:
+            import tomllib
+        except ImportError:
+            self.skipTest("tomllib is Python 3.11+; the reader exists for 3.9 and 3.10")
+        real = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        self.assertEqual(package_versions()["iaes"], real)
+
+    def test_the_reader_takes_the_version_of_the_project_table_only(self):
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in FAMILY.values():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / rel, root / rel)
+            text = (root / "pyproject.toml").read_text(encoding="utf-8")
+            # Another table's version, before and after [project], must not be read.
+            (root / "pyproject.toml").write_text(
+                '[tool.decoy]\nversion = "9.9.9"\n\n' + text + '\n[tool.after]\nversion = "8.8.8"\n',
+                encoding="utf-8")
+            self.assertEqual(package_versions(root)["iaes"], package_versions()["iaes"])
+
 
 class TestEveryVersionSurfaceAgrees(unittest.TestCase):
     """The version rule was enforced where it was measured and stale where it

@@ -14,6 +14,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { validate } = require("@iaes/sdk");
+const { FROM_EDITOR } = require("../nodes/_builder");
 
 const SCHEMAS = path.join(path.dirname(require.resolve("@iaes/sdk/package.json")), "schemas");
 const schemaOf = (eventType) => JSON.parse(fs.readFileSync(
@@ -101,9 +102,22 @@ describe("each builder: the minimal event, from the message", () => {
 describe("the editor's fields cover the schema, no more and no less", () => {
   for (const [type, eventType] of Object.entries(NODES)) {
     it(`${type}: every data field of ${eventType} is reachable, and nothing else`, () => {
-      const src = fs.readFileSync(path.join(__dirname, "..", "nodes", `${type}.js`), "utf-8");
-      const declared = [...src.matchAll(/\["([a-z0-9_]+)", (?:"[A-Za-z]+"|null), "/g)].map((m) => m[1]);
-      assert.deepEqual(declared.sort(), Object.keys(schemaOf(eventType).properties.data.properties).sort());
+      // Read from the declaration the node registered, not from the text of the file.
+      const { fields } = RED.types[type].spec;
+      assert.deepEqual(fields.map(([field]) => field).sort(),
+        Object.keys(schemaOf(eventType).properties.data.properties).sort());
+      // Each editor property exists in the .html and in the editor's defaults,
+      // and each kind is one the builder knows.
+      const html = fs.readFileSync(path.join(__dirname, "..", "nodes", `${type}.html`), "utf-8");
+      for (const [field, property, kind] of fields) {
+        assert.ok(Object.keys(FROM_EDITOR).includes(kind), `${field}: unknown kind ${kind}`);
+        if (kind === "message") {
+          assert.equal(property, null, `${field} is carried by the message only`);
+          continue;
+        }
+        assert.ok(html.includes(`id="node-input-${property}"`), `${type}.html has no input for ${property}`);
+        assert.match(html, new RegExp(`\\b${property}: \\{ value: "" \\}`), `${type}.html has no default for ${property}`);
+      }
     });
   }
 });
@@ -159,6 +173,36 @@ describe("the message as given wins over the editor", () => {
       { payload: { sensor_id: "S-1", registration_status: "" } });
     assert.equal(outputs.length, 0);
     assert.match(errors[0].message, /invalid/);
+  });
+
+  it("an empty plant in the message is not replaced by the editor's", () => {
+    const { outputs, errors } = sendInput(createNode("iaes-hierarchy", { plant: "Sabinas" }),
+      { payload: MINIMAL["iaes-hierarchy"], plant: "" });
+    assert.deepEqual(errors, []);
+    assert.notEqual(outputs[0].payload.asset.plant, "Sabinas");
+  });
+
+  for (const field of ["asset_id", "source"]) {
+    for (const [label, value] of [["null", null], ["undefined", undefined]]) {
+      it(`${field} ${label} on msg: refused by name, never the editor's or the SDK's`, () => {
+        const { outputs, errors } = sendInput(createNode("iaes-spare-part", {}),
+          { payload: MINIMAL["iaes-spare-part"], [field]: value });
+        assert.equal(outputs.length, 0);
+        assert.match(errors[0].message, new RegExp(`${field}.*required`));
+      });
+    }
+  }
+
+  it("an empty asset_id on msg is never replaced by the editor's: it goes as given, and validation judges it", () => {
+    const { outputs } = sendInput(createNode("iaes-spare-part", { assetId: "CONFIGURED" }),
+      { payload: MINIMAL["iaes-spare-part"], asset_id: "" });
+    // The schema decides whether "" is an asset_id; the node keeps no rule of its own.
+    for (const out of outputs) assert.equal(out.payload.asset.asset_id, "");
+  });
+
+  it("source left blank in the editor and absent from the message is node_red", () => {
+    const { outputs } = sendInput(createNode("iaes-hierarchy", { source: "" }), { payload: MINIMAL["iaes-hierarchy"] });
+    assert.equal(outputs[0].payload.source, "node_red");
   });
 
   it("asset_id, plant and area from the message win too", () => {
@@ -303,11 +347,21 @@ describe("the editor's lists come from the SDK, which takes them from the schema
 
     it(`${type}: the .html writes none of them`, () => {
       const html = fs.readFileSync(path.join(__dirname, "..", "nodes", `${type}.html`), "utf-8");
+      // The select of every listed field is empty in the markup: the script fills it from the endpoint.
+      for (const [field, property] of RED.types[type].spec.fields) {
+        if (!(field in served())) continue;
+        const m = html.match(new RegExp(`<select id="node-input-${property}">([\\s\\S]*?)</select>`));
+        assert.ok(m, `${type}.html has no select for ${field}`);
+        assert.equal(m[1].trim(), "", `${type}.html writes options for ${field}; they must come from the endpoint`);
+      }
+      // The editor (its script and its form), not the help, which may name a field such as <code>plant</code>.
+      const editor = html.replace(/<script type="text\/html" data-help-name=[\s\S]*?<\/script>/, "");
+      assert.ok(editor.length < html.length, "the help block was not found");
       for (const v of Object.values(served()).flat()) {
         for (const written of [`"${v}"`, `'${v}'`, `\`${v}\``, `>${v}<`]) {
-          assert.ok(!html.includes(written), `${type}.html writes ${written}; the list must come from the endpoint`);
+          assert.ok(!editor.includes(written), `${type}.html writes ${written}; the list must come from the endpoint`);
         }
-        assert.ok(!new RegExp(`value\\s*=\\s*${v}\\b`, "i").test(html), `${type}.html writes value=${v}`);
+        assert.ok(!new RegExp(`value\\s*=\\s*${v}\\b`, "i").test(editor), `${type}.html writes value=${v}`);
       }
     });
   }

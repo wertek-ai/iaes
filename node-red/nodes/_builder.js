@@ -1,19 +1,24 @@
 /**
  * What the four builder nodes added in 2.1.1 share (iaes completion, iaes
- * hierarchy, iaes registration, iaes spare part). Not a node: Node-RED loads
- * only the files package.json names, and this name has no `iaes-` prefix.
+ * hierarchy, iaes sensor registration, iaes spare part). Not a node: Node-RED
+ * loads only the files package.json names, and this name has no `iaes-` prefix.
  *
  * The rules are those of iaes-state, the first node written this way:
  *
  * - The event is built with the SDK's model and validated with the SDK's
  *   validate() before it leaves. The node keeps no copy of the type's rules.
- * - A field the message carries goes to the event as given, even null or "":
- *   the payload first, then msg. Only a field the message does not carry takes
- *   the editor's value, and a blank in the editor means "not set". The editor
- *   never fills in what the message said.
- * - A required field nobody gave is refused here, by name, instead of being
- *   left to the SDK: MaintenanceCompletion fills a missing status with
- *   "completed", which would assert a completion nobody reported.
+ * - A field the message carries is what the message says, and the editor never
+ *   replaces it: a `data` field from the payload first, then msg; an envelope
+ *   field (asset_id, source, asset_name, plant, area) from msg. Only a field the
+ *   message does not carry takes the editor's value, and a blank in the editor
+ *   means "not set". "" goes to the event as given, and validation judges it;
+ *   null means "not given" and the field is omitted (the SDK drops nulls), so
+ *   an optional null is left out and a required null is refused.
+ * - A required field nobody gave (data or envelope) is refused here, by name,
+ *   instead of being left to the SDK, which would fill some of them in:
+ *   MaintenanceCompletion fills a missing status with "completed", which would
+ *   assert a completion nobody reported, and every model fills a missing source
+ *   with a name of its own.
  * - The editor's lists come from the SDK (CATALOGS, generated from schema/)
  *   through an admin endpoint, never from the .html.
  */
@@ -103,12 +108,19 @@ function registerBuilder(RED, spec) {
       const given = (name) => has(fields, name) || has(msg, name);
       const fromMessage = (name) => (has(fields, name) ? fields[name] : msg[name]);
 
+      // An envelope field comes from msg only: the payload holds `data`.
+      const envelopeField = (name, editorValue) => (has(msg, name) ? msg[name] : editorValue);
+      const assetId = envelopeField("asset_id", configured(config.assetId));
+      const source = envelopeField("source", configured(config.source) === undefined ? "node_red" : config.source);
+
       const data = {};
       for (const [field, property, kind] of spec.fields) {
         data[field] = given(field) ? fromMessage(field) : FROM_EDITOR[kind](config[property]);
       }
 
-      const missing = required.filter((f) => data[f] === undefined || data[f] === null);
+      const absent = (v) => v === undefined || v === null;
+      const missing = required.filter((f) => absent(data[f]))
+        .concat(absent(assetId) ? ["asset_id"] : [], absent(source) ? ["source"] : []);
       if (missing.length) {
         refuse(`${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} required. ` +
           "Give each in msg.payload, on msg, or in the editor.", "missing " + missing.join(", "));
@@ -126,14 +138,15 @@ function registerBuilder(RED, spec) {
       try {
         envelope = new spec.Model({
           ...data,
-          asset_id: msg.asset_id || config.assetId,
-          source: msg.source || config.source || "node_red",
+          asset_id: assetId,
+          source,
           timestamp: when.time,
-          asset_name: msg.asset_name || configured(config.assetName),
-          plant: msg.plant || configured(config.plant),
-          area: msg.area || configured(config.area),
-          source_event_id: msg.source_event_id || undefined,
-          correlation_id: msg.correlation_id || undefined,
+          asset_name: envelopeField("asset_name", configured(config.assetName)),
+          plant: envelopeField("plant", configured(config.plant)),
+          area: envelopeField("area", configured(config.area)),
+          // Absent or null: the SDK starts a fresh chain, as for every builder.
+          source_event_id: envelopeField("source_event_id", undefined),
+          correlation_id: envelopeField("correlation_id", undefined),
         }).toJSON();
       } catch (err) {
         refuse(err.message, "not built");
@@ -161,6 +174,8 @@ function registerBuilder(RED, spec) {
     });
   }
 
+  // The declaration, for the tests: they read the fields from here, not from the text of the file.
+  BuilderNode.spec = spec;
   RED.nodes.registerType(spec.node, BuilderNode);
 }
 

@@ -100,9 +100,11 @@ an up state carries no down fields), and it carries no `content_hash`. The edito
 
 **iaes completion**, **iaes hierarchy**, **iaes sensor registration** and **iaes spare part** follow the rules of
 **iaes state**. `msg.payload` is an object with the type's `data` fields; each can also come as a property of `msg`.
-A field the message carries goes to the event as given, even `null` or empty; only a field it does not carry takes
-the editor's value, and a blank in the editor means "not set". A required field nobody gave is refused by name: a
-completion without a `status` is not sent, never sent as `completed`. In the editor, numbers keep 0 as a value,
+A field the message carries is what the message says, and the editor never replaces it: an empty value goes to the
+event as given and validation judges it; `null` means "not given", so an optional field is left out and a required
+one is refused. The same holds for `asset_id`, `source`, `asset_name`, `plant` and `area` on `msg`. Only a field the
+message does not carry takes the editor's value, and a blank in the editor means "not set". A required field nobody
+gave is refused by name: a completion without a `status` is not sent, never sent as `completed`. In the editor, numbers keep 0 as a value,
 **Failure confirmed** and **Active** have three states, and **Measures** is a comma-separated list.
 
 `msg.timestamp` is optional here: when the event happened, as for **iaes state**; left out, the time of sending. The
