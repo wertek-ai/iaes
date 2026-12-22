@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "DRAFT. Deliberately has no $id, like target-systems.draft.json: a canonical URI is only declared once something serves it. It lives in mapping/, not in schema/, because every schema/*.schema.json is part of a specification release and normative (tools/build_release_manifest.py, NORMATIVE_GLOBS). tests/test_mapping_drafts.py holds both.",
+  "title": "IAES tag map (draft)",
+  "description": "Which IAES event a control-system tag becomes: the asset it belongs to, and either the measurement it carries (type, unit, scale) or the up/down state its values mean. It is written by the integrator, once per source, and read by whatever turns tag values into events. A source that does not use one has to guess the measurement type and the unit from the tag's name.",
+
+  "status": {
+    "state": "draft",
+    "normative": false,
+    "binding": false,
+    "rfc": null,
+    "notice": "A SUGGESTED shape, not a rule. IAES says what an event means; how a plant names its tags is the plant's. A consumer must never reject an event because it was produced without this file, or from a map shaped differently.",
+    "known_gaps": [
+      "No importer. Nothing in this repository reads a control-system project or export and writes this file; every map here is written by hand.",
+      "No identity binding beyond asset_id. A tag names the asset_id its events carry, and asset_name, plant and area as the envelope has them. Resolving that asset_id to a target system's own key is still the first known gap of target-systems.draft.json.",
+      "Only two of the eight published event types. A tag becomes an asset.measurement or an asset.state; the other six types (asset.health, maintenance.work_order_intent, maintenance.completion, asset.hierarchy, sensor.registration, maintenance.spare_part_usage) are not events a single tag value describes, and this draft does not cover them."
+    ]
+  },
+
+  "type": "object",
+  "required": ["iaes_spec_version", "source", "tags"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "iaes_spec_version": {
+      "description": "The specification version the events built from this map declare: the first two numbers only. This draft does not check that the version publishes the types the map emits: whoever builds events from the map validates each one against the published schemas, and it is those schemas, not this draft, that decide whether the declared version carries the type.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "source": {
+      "description": "Where the tags are read. Free text: the kind of system and, if useful, its address. Nothing here is a credential.",
+      "type": "object",
+      "required": ["system"],
+      "additionalProperties": false,
+      "properties": {
+        "system": { "type": "string", "minLength": 1 },
+        "endpoint": { "type": "string", "minLength": 1 },
+        "timeout_s": {
+          "description": "How long a read of the source may take before it counts as failed.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "tags": {
+      "description": "One entry per tag. A tag or node appears once: two entries for one would make one value two events. JSON Schema cannot compare one field across the items of an array, so this rule is not enforced here: a reader of the map must refuse a map that names a tag or node twice. A node is one namespace_uri, identifier and identifier_type (a string identifier when left out): 42 as a string and 42 as a number are two nodes.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tag" }
+    }
+  },
+
+  "$defs": {
+    "tag": {
+      "type": "object",
+      "required": ["asset", "emits"],
+      "oneOf": [{ "required": ["tag"] }, { "required": ["node"] }],
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "description": "The tag as the source names it: a symbolic path or a register address. Opaque here. Give this or node, never both.",
+          "type": "string",
+          "minLength": 1
+        },
+        "node": { "$ref": "#/$defs/node" },
+        "datatype": {
+          "description": "The tag's type as the source declares it. Free: a symbolic type (a real, a double integer, a boolean) is as valid as a register type. The examples are the register map's.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["u16", "i16", "bool", "u32", "u32_unix", "ascii"]
+        },
+        "length": {
+          "description": "For a value spread over several registers: how many.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "word_order": {
+          "description": "For a value spread over several registers: which word comes first.",
+          "type": "string",
+          "enum": ["lo_hi", "hi_lo"]
+        },
+        "asset": { "$ref": "#/$defs/asset" },
+        "emits": {
+          "description": "The event type a value of this tag becomes.",
+          "type": "string",
+          "enum": ["asset.measurement", "asset.state"]
+        },
+        "measurement": { "$ref": "#/$defs/measurement" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "state": { "$ref": "#/$defs/state" },
+        "sampling": { "$ref": "#/$defs/sampling" },
+        "on_bad_quality": {
+          "description": "What a value whose quality the source reports as not good becomes. The only behaviour this draft defines is skip, which is also the behaviour when the field is left out: no event, and the source names the tag it skipped. A measurement has no quality field, so a doubtful value is never sent as a number.",
+          "type": "string",
+          "enum": ["skip"],
+          "default": "skip"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "emits": { "const": "asset.measurement" } }, "required": ["emits"] },
+          "then": { "required": ["measurement"], "not": { "required": ["state"] } }
+        },
+        {
+          "if": { "properties": { "emits": { "const": "asset.state" } }, "required": ["emits"] },
+          "then": {
+            "required": ["state"],
+            "allOf": [
+              { "not": { "required": ["measurement"] } },
+              { "not": { "required": ["scale"] } },
+              { "properties": { "sampling": { "not": { "required": ["deadband"] } } } }
+            ]
+          }
+        }
+      ]
+    },
+
+    "node": {
+      "description": "A node addressed by its namespace URI and identifier. The URI, not the namespace index: the index a server assigns to a namespace can differ from one server to the next, so a map holding an index works on one server only. The reader asks the server for the index of this URI.",
+      "type": "object",
+      "required": ["namespace_uri", "identifier"],
+      "additionalProperties": false,
+      "properties": {
+        "namespace_uri": { "type": "string", "minLength": 1 },
+        "identifier": { "type": "string", "minLength": 1 },
+        "identifier_type": {
+          "description": "How the identifier is encoded: the four kinds of node identifier. Left out, it is a string identifier.",
+          "type": "string",
+          "enum": ["string", "numeric", "guid", "opaque"],
+          "default": "string"
+        }
+      }
+    },
+
+    "sampling": {
+      "description": "How often a value is read and, for a measurement, when it is worth an event. Both optional: left out, the reader's own cadence applies and every measurement read is an event. A state tag is read at this interval too, but it never produces an event per read (see state).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "interval_s": {
+          "description": "Seconds between reads.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "deadband": {
+          "description": "Measurements only: a value that differs from the last one sent by less than this, in the measurement's unit after scale, produces no event.",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+
+    "asset": {
+      "description": "The asset the event is about, with the envelope's field names.",
+      "type": "object",
+      "required": ["asset_id"],
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": { "type": "string", "minLength": 1 },
+        "asset_name": { "type": "string" },
+        "plant": { "type": "string" },
+        "area": { "type": "string" }
+      }
+    },
+
+    "measurement": {
+      "description": "The asset.measurement fields a value of this tag carries, with that schema's names. Their values are judged by the asset.measurement schema when the event is built, not here: this draft copies none of its rules.",
+      "type": "object",
+      "required": ["measurement_type", "unit"],
+      "additionalProperties": false,
+      "properties": {
+        "measurement_type": { "type": "string", "minLength": 1 },
+        "unit": {
+          "description": "Declared here, never read from the source: many sources do not publish a unit, and one that does may not spell it as the consumer expects.",
+          "type": "string",
+          "minLength": 1
+        },
+        "units_qualifier": { "type": "string" },
+        "sensor_id": { "type": "string" },
+        "location": { "type": "string" }
+      }
+    },
+
+    "scale": {
+      "description": "From the raw value to the unit above: value = raw * factor + offset. A factor left out is 1 and an offset left out is 0; scale left out altogether means the raw value is already in that unit.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "factor": { "type": "number" },
+        "offset": { "type": "number" }
+      }
+    },
+
+    "state": {
+      "description": "What the tag's values mean as an asset.state. Keys are the raw values as text (\"0\", \"1\", \"true\"); each maps to the asset.state data fields that value means, with that schema's names. A value the map does not name produces no event. Events are emitted once per transition, never per read: when the entry for the value read differs from the last one emitted for this tag, as IAES_SPEC.md, asset.state, rule 1, requires; repeated reads of one value produce nothing. The asset.state schema judges each entry when the event is built, not here; for instance, it requires down_kind on every down.",
+      "type": "object",
+      "required": ["map"],
+      "additionalProperties": false,
+      "properties": {
+        "map": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/state_entry" }
+        }
+      }
+    },
+
+    "state_entry": {
+      "description": "The fields one raw value fixes. The ones that vary per transition (previous_state, detail, work_order_id, reason) are not a property of the value, and are not here.",
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "type": "string", "minLength": 1 },
+        "down_kind": { "type": "string" },
+        "down_cause": { "type": "string" },
+        "up_mode": { "type": "string" }
+      }
+    }
+  }
+}
